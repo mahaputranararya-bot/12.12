@@ -9,7 +9,7 @@
      ribbon, white shredded paper, warm fairy lights and a small
      brown teddy bear (a keychain bear, with a ring on its head).
 
-   Everything is built in code; the only download is the letter font.
+   Everything is built in code, letters included.
 
    One scene and one canvas. The canvas is moved between "hosts":
    the opening (as a soft background) and the photograph frame.
@@ -18,12 +18,10 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { FontLoader } from 'three/addons/loaders/FontLoader.js';
-import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const BOARD_LINES = ['MAY', 'I', 'BE', 'YOUR', 'BOYFRIEND?', '12 DEC 25'];
 const ROWS_Y = [0.135, 0.265, 0.405, 0.545, 0.68, 0.825]; // from the top of the felt
-const FONT_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/fonts/helvetiker_regular.typeface.json';
 
 /* deterministic random, so the scene is the same on every visit */
 let seed = 1212;
@@ -237,9 +235,110 @@ function shellMaterial(base, offset, alphaTest, strands, color) {
 }
 
 /* ------------------------------------------------------------------
-   Letter board  (≈ 30 × 28 cm; 1 unit = 10 cm)
+   Letter-board letters: thin plastic strokes, drawn from simple
+   centre lines (in cap-height units, x to the right, y up), like the
+   light sans letters that come with these boards.
    ------------------------------------------------------------------ */
-async function buildBoard() {
+const arc = (cx, cy, rx, ry, a0, a1) => {
+  const n = Math.max(4, Math.ceil(Math.abs(a1 - a0) / 12));
+  const pts = [];
+  for (let i = 0; i <= n; i++) {
+    const a = THREE.MathUtils.degToRad(a0 + (a1 - a0) * (i / n));
+    pts.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]);
+  }
+  return pts;
+};
+const GLYPHS = {
+  M: { w: 0.8, s: [[[0, 0], [0, 1], [0.4, 0.2], [0.8, 1], [0.8, 0]]] },
+  A: { w: 0.72, s: [[[0, 0], [0.36, 1], [0.72, 0]], [[0.13, 0.32], [0.59, 0.32]]] },
+  Y: { w: 0.66, s: [[[0, 1], [0.33, 0.5]], [[0.66, 1], [0.33, 0.5], [0.33, 0]]] },
+  I: { w: 0, s: [[[0, 0], [0, 1]]] },
+  B: { w: 0.6, s: [
+    [[0.33, 0], [0, 0], [0, 1], [0.31, 1]],
+    [[0, 0.53], [0.34, 0.53]],
+    arc(0.31, 0.765, 0.235, 0.235, 90, -90),
+    arc(0.34, 0.265, 0.26, 0.265, 90, -90),
+  ] },
+  E: { w: 0.54, s: [[[0.54, 1], [0, 1], [0, 0], [0.54, 0]], [[0, 0.52], [0.48, 0.52]]] },
+  O: { w: 0.84, s: [arc(0.42, 0.5, 0.42, 0.5, 0, 360)] },
+  U: { w: 0.66, s: [[[0, 1], [0, 0.34]], arc(0.33, 0.34, 0.33, 0.34, 180, 360), [[0.66, 0.34], [0.66, 1]]] },
+  R: { w: 0.6, s: [
+    [[0, 0], [0, 1], [0.32, 1]], arc(0.32, 0.75, 0.25, 0.25, 90, -90),
+    [[0.32, 0.5], [0, 0.5]], [[0.3, 0.5], [0.6, 0]],
+  ] },
+  F: { w: 0.5, s: [[[0.5, 1], [0, 1], [0, 0]], [[0, 0.53], [0.44, 0.53]]] },
+  N: { w: 0.66, s: [[[0, 0], [0, 1], [0.66, 0], [0.66, 1]]] },
+  D: { w: 0.68, s: [[[0.3, 1], [0, 1], [0, 0], [0.3, 0]], arc(0.3, 0.5, 0.38, 0.5, 90, -90)] },
+  '?': { w: 0.52, s: [
+    [...arc(0.26, 0.74, 0.26, 0.26, 160, -55), [0.25, 0.4], [0.25, 0.27]],
+    [[0.25, 0.02], [0.25, 0.04]],
+  ] },
+  1: { w: 0.3, s: [[[0, 0.78], [0.3, 1], [0.3, 0]]] },
+  2: { w: 0.58, s: [[...arc(0.29, 0.72, 0.28, 0.28, 165, -38), [0, 0], [0.58, 0]]] },
+  C: { w: 0.7, s: [arc(0.41, 0.5, 0.41, 0.5, 42, 318)] },
+  5: { w: 0.58, s: [
+    [[0.54, 1], [0.08, 1], [0.04, 0.56]],
+    arc(0.29, 0.33, 0.29, 0.33, 128, -148),
+  ] },
+};
+
+/* one round-ended bar from a to b, extruded into a thin plastic piece */
+function strokeBar(a, b, half, depth) {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const s = new THREE.Shape();
+  s.moveTo(0, -half);
+  s.lineTo(len, -half);
+  s.absarc(len, 0, half, -Math.PI / 2, Math.PI / 2, false);
+  s.lineTo(0, half);
+  s.absarc(0, 0, half, Math.PI / 2, Math.PI * 1.5, false);
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth, curveSegments: 4, bevelEnabled: true,
+    bevelThickness: depth * 0.25, bevelSize: half * 0.3, bevelSegments: 1,
+  });
+  g.rotateZ(Math.atan2(b[1] - a[1], b[0] - a[0]));
+  g.translate(a[0], a[1], 0);
+  return g;
+}
+
+/* a glyph's pieces, sized to the cap height; origin at its bottom-left */
+function glyphGeometry(ch, capH, weight, depth) {
+  const gl = GLYPHS[ch];
+  if (!gl) return null;
+  const half = (weight * capH) / 2 / 1.3; // the bevel adds the rest
+  const parts = [];
+  gl.s.forEach((line) => {
+    for (let i = 0; i < line.length - 1; i++) {
+      const a = [line[i][0] * capH, line[i][1] * capH];
+      const b = [line[i + 1][0] * capH, line[i + 1][1] * capH];
+      parts.push(strokeBar(a, b, half, depth));
+    }
+  });
+  return { g: mergeGeometries(parts), w: gl.w * capH };
+}
+
+/* ------------------------------------------------------------------
+   The board: an oak frame of four mitred pieces (the joints run
+   diagonally into the corners), ribbed grey felt, white letters.
+   ------------------------------------------------------------------ */
+function framePiece(len, F, D, b) {
+  // canonical piece: along x, outer edge on y = 0, inner edge on y = -F
+  const k = 1 + Math.SQRT2;          // how far an acute corner moves in when inset
+  const k2 = Math.SQRT2 - 1;         // and an obtuse one
+  const s = new THREE.Shape();
+  s.moveTo(-len / 2 + b * k, -b);
+  s.lineTo(len / 2 - b * k, -b);
+  s.lineTo(len / 2 - F + b * k2, -F + b);
+  s.lineTo(-len / 2 + F - b * k2, -F + b);
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, {
+    depth: D - 2 * b, curveSegments: 1, bevelEnabled: true,
+    bevelThickness: b, bevelSize: b, bevelSegments: 2,
+  });
+  g.translate(0, 0, -D / 2 + b);
+  return g;
+}
+
+function buildBoard() {
   const W = 3.0, H = 2.8, D = 0.22, F = 0.2;
   const group = new THREE.Group();
 
@@ -251,30 +350,37 @@ async function buildBoard() {
       t.center.set(0.5, 0.5);
       t.rotation = vertical ? Math.PI / 2 : 0;
       t.repeat.set(vertical ? 0.22 : 1, vertical ? 1 : 0.22);
-      t.offset.set(offset, offset * 0.37);
+      t.offset.set(0, offset * 0.37); // no seam in the middle of a piece
     });
     return new THREE.MeshStandardMaterial({
       map: m, roughnessMap: r, roughness: 0.78, bumpMap: r, bumpScale: 0.9,
     });
   };
 
-  const piece = (w, h, mat, x, y) => {
-    const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, D, 3, 0.03), mat);
-    m.position.set(x, y, 0);
+  // four mitred pieces; the grain follows each piece
+  const pieces = [
+    { len: W, rot: 0, x: 0, y: H / 2, vertical: false, off: 0.0 },
+    { len: W, rot: Math.PI, x: 0, y: -H / 2, vertical: false, off: 0.41 },
+    { len: H, rot: Math.PI / 2, x: -W / 2, y: 0, vertical: true, off: 0.17 },
+    { len: H, rot: -Math.PI / 2, x: W / 2, y: 0, vertical: true, off: 0.63 },
+  ];
+  pieces.forEach((pc) => {
+    const g = framePiece(pc.len, F, D, 0.012);
+    g.rotateZ(pc.rot);
+    g.translate(pc.x, pc.y, 0);
+    g.computeBoundingBox();
+    const bb = g.boundingBox, p = g.attributes.position, uv = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      uv.setXY(i, (p.getX(i) - bb.min.x) / (bb.max.x - bb.min.x), (p.getY(i) - bb.min.y) / (bb.max.y - bb.min.y));
+    }
+    uv.needsUpdate = true;
+    const m = new THREE.Mesh(g, woodMat(pc.vertical, pc.off));
     m.castShadow = true; m.receiveShadow = true;
     group.add(m);
-  };
-  piece(W, F, woodMat(false, 0.0), 0, H / 2 - F / 2);
-  piece(W, F, woodMat(false, 0.41), 0, -H / 2 + F / 2);
-  piece(F, H - 2 * F + 0.02, woodMat(true, 0.17), -W / 2 + F / 2, 0);
-  piece(F, H - 2 * F + 0.02, woodMat(true, 0.63), W / 2 - F / 2, 0);
-
-  // 3D plastic letters, if the font arrives; otherwise printed on the felt
-  let font = null;
-  try { font = await new FontLoader().loadAsync(FONT_URL); } catch { font = null; }
+  });
 
   const fw = W - 2 * F, fh = H - 2 * F;
-  const { map: feltMap, bump } = feltTextures(!font);
+  const { map: feltMap, bump } = feltTextures(false);
   const felt = new THREE.Mesh(
     new THREE.PlaneGeometry(fw, fh),
     new THREE.MeshStandardMaterial({ map: feltMap, bumpMap: bump, bumpScale: 3, roughness: 0.97 }),
@@ -284,49 +390,49 @@ async function buildBoard() {
   felt.receiveShadow = true;
   group.add(felt);
 
-  if (font) {
-    const capH = fh * 0.068;
-    const size = capH / 0.74;
-    const tracking = capH * 0.36;
-    const letterMat = new THREE.MeshPhysicalMaterial({
-      color: 0xf0ebe0, roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.5, sheen: 0.2,
+  // the letters: thin white plastic, set by hand (a little uneven)
+  const capH = fh * 0.068;
+  const tracking = capH * 0.42;
+  const letterMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf0ebe0, roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.5, sheen: 0.2,
+  });
+  const parts = [];
+  BOARD_LINES.forEach((line, i) => {
+    const glyphs = [...line].map((ch) => (ch === ' ' ? { w: capH * 0.5 } : glyphGeometry(ch, capH, 0.135, 0.016)));
+    const total = glyphs.reduce((a, gl) => a + gl.w, 0) + tracking * (glyphs.length - 1);
+    let x = -total / 2;
+    const yc = fh / 2 - ROWS_Y[i] * fh;
+    glyphs.forEach((gl, j) => {
+      if (gl.g) {
+        // the Y in BOYFRIEND sits crooked on the board, as in the photograph
+        const tilt = line === 'BOYFRIEND?' && j === 2 ? -0.24 : rr(-0.025, 0.025);
+        gl.g.translate(-gl.w / 2, -capH / 2, 0);
+        gl.g.rotateZ(tilt);
+        gl.g.translate(x + gl.w / 2 + rr(-0.004, 0.004), yc + rr(-0.003, 0.003), feltZ + 0.004);
+        parts.push(gl.g);
+      }
+      x += gl.w + tracking;
     });
-    const parts = [];
-    BOARD_LINES.forEach((line, i) => {
-      const glyphs = [...line].map((ch) => {
-        if (ch === ' ') return { w: capH * 0.55 };
-        const g = new TextGeometry(ch, {
-          font, size, depth: 0.03, curveSegments: 6,
-          bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 2,
-        });
-        g.computeBoundingBox();
-        const bb = g.boundingBox;
-        g.translate(-bb.min.x, 0, 0);
-        return { g, w: bb.max.x - bb.min.x, h: bb.max.y };
-      });
-      const total = glyphs.reduce((a, gl) => a + gl.w, 0) + tracking * (glyphs.length - 1);
-      let x = -total / 2;
-      const yc = fh / 2 - ROWS_Y[i] * fh;
-      glyphs.forEach((gl) => {
-        if (gl.g) {
-          gl.g.translate(x + rr(-0.004, 0.004), yc - capH / 2 + rr(-0.003, 0.003), feltZ + 0.002);
-          parts.push(gl.g);
-        }
-        x += gl.w + tracking;
-      });
-    });
-    const letters = new THREE.Mesh(mergeGeometries(parts), letterMat);
-    letters.castShadow = true; letters.receiveShadow = true;
-    group.add(letters);
-  }
+  });
+  const letters = new THREE.Mesh(mergeGeometries(parts), letterMat);
+  letters.castShadow = true; letters.receiveShadow = true;
+  group.add(letters);
 
+  // the back: plain hardboard
   const back = new THREE.Mesh(new THREE.BoxGeometry(W - 0.04, H - 0.04, 0.04),
-    new THREE.MeshStandardMaterial({ color: 0x3a342d, roughness: 0.9 }));
+    new THREE.MeshStandardMaterial({ color: 0x5b4c3c, roughness: 0.92 }));
   back.position.z = -D / 2 + 0.02;
   back.castShadow = true;
   group.add(back);
 
+  // a fold-out stand at the back, only shown when the board stands on its own
+  const leg = new THREE.Mesh(new RoundedBoxGeometry(0.42, 1, 0.035, 2, 0.01), back.material);
+  leg.castShadow = true;
+  leg.visible = false;
+  group.add(leg);
+
   group.userData.size = { W, H, D };
+  group.userData.leg = leg;
   return group;
 }
 
@@ -491,6 +597,7 @@ function buildBox(glowTex) {
   const innerMat = new THREE.MeshStandardMaterial({ map: tex(ac), roughness: 0.95, envMapIntensity: 0.25 });
 
   wall(W, H, T, 0, 0, -D / 2 + T / 2, innerMat);      // back (the base of the tray)
+  wall(W, H, 0.01, 0, 0, -D / 2 - 0.004);             // its plain black outside
   wall(W, T, D, 0, H / 2 - T / 2, 0);                 // top
   wall(W, T, D, 0, -H / 2 + T / 2, 0);                // bottom
   wall(T, H, D, -W / 2 + T / 2, 0, 0);                // left
@@ -525,7 +632,7 @@ function buildBox(glowTex) {
     const y = -H / 2 + T + Math.pow(rand(), 1.7) * rr(0.15, 0.8) + (x < 0 ? 0.05 : 0);
     e.set(rr(-1.2, 1.2), rand() * 6.28, rand() * 6.28);
     q.setFromEuler(e);
-    m4.compose(new THREE.Vector3(x, y, zb + rr(0.03, 0.55)), q, new THREE.Vector3(rr(0.6, 1.3), 1, 1));
+    m4.compose(new THREE.Vector3(x, y, zb + rr(0.13, 0.55)), q, new THREE.Vector3(rr(0.6, 1.3), 1, 1));
     shreds.setMatrixAt(i, m4);
     col.setHSL(0.1, 0.25, rr(0.84, 0.95));
     shreds.setColorAt(i, col);
@@ -587,7 +694,7 @@ function buildBox(glowTex) {
 
   // the roses, each a slightly different red
   const roseSpots = [
-    [-0.2, 1.84, 0.14, 0.72], [0.28, 1.9, 0.1, 0.76], [0.04, 2.22, -0.02, 0.68],
+    [-0.2, 1.84, 0.14, 0.72], [0.28, 1.9, 0.1, 0.76], [0.04, 2.22, 0.07, 0.68],
     [-0.42, 1.55, 0.2, 0.62], [0.36, 1.5, 0.22, 0.6],
   ];
   roseSpots.forEach(([x, y, z, s], i) => {
@@ -848,7 +955,7 @@ async function buildWorld(renderer) {
   scene.add(catcher);
 
   /* the objects */
-  const board = await buildBoard();
+  const board = buildBoard();
   const box = buildBox(glowTexture());
 
   const leanOn = (obj, x, lean) => {
@@ -920,9 +1027,32 @@ async function buildWorld(renderer) {
     poses.push(pose(polaroid, new THREE.Vector3(0.45, 2.2, 2.2), [0.12, -0.3, 0.14]));
   } catch { polaroid = null; }
 
+  /* standing on their own, for the 360° viewer: the board on its stand,
+     leaning back a little; the box upright beside it */
+  const views = (() => {
+    const out = [];
+    const { H, D } = board.userData.size;
+    const lean = -0.12, c = Math.cos(lean), s = Math.sin(lean);
+    let minY = Infinity;
+    for (const y of [-H / 2, H / 2]) for (const z of [-D / 2, D / 2]) minY = Math.min(minY, y * c - z * s);
+    const hy = H * 0.16, hz = -D / 2 - 0.02, beta = 0.42;
+    const L = (hy * c - hz * s - minY) / Math.cos(beta + lean);
+    const leg = board.userData.leg;
+    leg.scale.y = L;
+    leg.rotation.x = beta;
+    leg.position.set(0, hy - (L / 2) * Math.cos(beta), hz - (L / 2) * Math.sin(beta));
+    out.push({ obj: board, p: new THREE.Vector3(-1.75, -minY + 0.002, 0), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, 0, 0)) });
+    out.push({ obj: box, p: new THREE.Vector3(1.35, box.userData.size.H / 2 + 0.002, 0), q: new THREE.Quaternion() });
+    return out;
+  })();
+  // a soft light from behind, so the backs are not lost in the viewer
+  const rim = new THREE.DirectionalLight(0xfff1e0, 0);
+  rim.position.set(2.5, 5, -7);
+  scene.add(rim);
+
   return {
     scene, board, box, key, keyBase: key.position.clone(), bulbs: box.userData.bulbs, glows: box.userData.glows,
-    room, catcher, poses, polaroid,
+    room, catcher, poses, polaroid, views, rim,
   };
 }
 
@@ -945,7 +1075,7 @@ export async function createKeepsake() {
     'A reconstruction of the proposal display: a felt letter board reading “May I be your boyfriend? 12 Dec 25”, beside an open black box with red roses, fairy lights and a small teddy bear.');
 
   const world = await buildWorld(renderer);
-  const { scene, key, keyBase, bulbs, glows, room, catcher, poses, polaroid } = world;
+  const { scene, key, keyBase, bulbs, glows, room, catcher, poses, polaroid, views, rim, board } = world;
   const roomBg = scene.background;
   let progress = 0;  // 0: floating (opening) … 1: at rest against the wall
 
@@ -961,10 +1091,55 @@ export async function createKeepsake() {
   };
   let host = null, mode = 'stage', spread = 1;
 
+  /* the 360° viewer: free turning and zooming, full screen */
+  const VIEW = { target: new THREE.Vector3(-0.2, 1.55, 0), w: 6.4, h: 4.4, pitch: 9, fov: 32 };
+  let controls = null, nudge = null;
+  const enterViewer = () => {
+    const w = host.clientWidth, h = host.clientHeight;
+    camera.fov = VIEW.fov; camera.aspect = w / h; camera.updateProjectionMatrix();
+    const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const d = Math.max(VIEW.h / 2 / t, VIEW.w / 2 / (t * camera.aspect)) * 1.12;
+    const pitch = THREE.MathUtils.degToRad(VIEW.pitch);
+    camera.position.set(VIEW.target.x, VIEW.target.y + Math.sin(pitch) * d, VIEW.target.z + Math.cos(pitch) * d);
+    camera.lookAt(VIEW.target);
+    views.forEach((v) => { v.obj.position.copy(v.p); v.obj.quaternion.copy(v.q); });
+    board.userData.leg.visible = true;
+    if (polaroid) polaroid.visible = false;
+    rim.intensity = 1.1;
+    controls = new OrbitControls(camera, canvasEl);
+    controls.target.copy(VIEW.target);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = false;
+    controls.rotateSpeed = 0.75;
+    controls.zoomSpeed = 0.8;
+    controls.minDistance = d * 0.32;
+    controls.maxDistance = d * 1.5;
+    controls.minPolarAngle = 0.12;
+    controls.maxPolarAngle = Math.PI / 2 - 0.03; // never below the floor
+    controls.addEventListener('start', () => { nudge = null; });
+    controls.update();
+    // a small turn on its own at first, to show that it can be turned
+    nudge = reduce ? null : { t0: performance.now() + 700, az: 0 };
+  };
+  const leaveViewer = () => {
+    if (controls) { controls.dispose(); controls = null; }
+    nudge = null;
+    canvasEl.style.touchAction = '';
+    board.userData.leg.visible = false;
+    rim.intensity = 0;
+  };
+
   const fit = () => {
     if (!host) return;
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
+    if (mode === 'viewer') {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, SMALL ? 2 : 1.5));
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+      return;
+    }
     const f = FRAMES[mode];
     const portrait = w / h < 0.8;
     spread = portrait ? 0.2 : 1; // on a tall screen they float closer together
@@ -982,7 +1157,7 @@ export async function createKeepsake() {
     target.set(f.cx, f.cy + visibleH * lift, 0);
     pitchBase = f.pitch;
     camera.updateProjectionMatrix();
-    if (reduce && host) { running = true; frame(); running = false; cancelAnimationFrame(raf); raf = 0; }
+    if (reduce && host && mode !== 'viewer') { running = true; frame(); running = false; cancelAnimationFrame(raf); raf = 0; }
   };
   const ro = new ResizeObserver(() => fit());
 
@@ -1019,6 +1194,27 @@ export async function createKeepsake() {
     look.x += (look.tx - look.x) * k;
     look.y += (look.ty - look.y) * k;
     look.boost *= 0.965;
+
+    if (mode === 'viewer') {
+      if (nudge) {
+        const k2 = (performance.now() - nudge.t0) / 2600;
+        if (k2 >= 1) nudge = null;
+        else if (k2 > 0) {
+          const az = Math.sin(k2 * Math.PI * 2) * 0.38 * (1 - k2 * 0.3);
+          const rot = az - nudge.az; nudge.az = az;
+          camera.position.sub(controls.target).applyAxisAngle(THREE.Object3D.DEFAULT_UP, rot).add(controls.target);
+        }
+      }
+      controls.update();
+      room.forEach((m) => { m.visible = false; });
+      catcher.material.opacity = 0.2;
+      scene.background = null;
+      key.position.copy(keyBase);
+      bulbs.forEach((b) => { b.sprite.material.opacity = Math.min(1, 0.72 + 0.2 * Math.sin(t * b.speed + b.phase) + look.boost * 0.4); });
+      renderer.render(scene, camera);
+      raf = requestAnimationFrame(frame);
+      return;
+    }
 
     const yaw = THREE.MathUtils.degToRad(look.x * (mode === 'hero' ? 2.5 : 3.2));
     const pitch = THREE.MathUtils.degToRad(pitchBase + look.y * 2.4);
@@ -1076,13 +1272,15 @@ export async function createKeepsake() {
     attach(el, m) {
       if (host === el) return;
       if (host) ro.unobserve(host);
+      if (mode === 'viewer') leaveViewer();
       host = el; mode = m;
       host.appendChild(canvasEl);
       ro.observe(host);
       fit();
+      if (mode === 'viewer') enterViewer();
     },
     start() {
-      if (reduce) {
+      if (reduce && mode !== 'viewer') {
         // a single still frame, no motion
         running = true; frame(); running = false;
         cancelAnimationFrame(raf); raf = 0;

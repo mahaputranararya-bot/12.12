@@ -171,8 +171,11 @@ async function setupKeepsake() {
     return;
   }
 
-  let heroOn = false, stageOn = false, view = '3d';
+  let heroOn = false, stageOn = false, view = '3d', viewerOpen = false;
+  const openBtn = $('#viewer-open');
   const decide = () => {
+    if (viewerOpen) return;
+    if (openBtn) openBtn.hidden = !(stage && stageOn && view === '3d');
     if (stage && stageOn) {
       ks.attach(stage, 'stage');
       hero && hero.classList.remove('is-ready');
@@ -188,6 +191,56 @@ async function setupKeepsake() {
     }
   };
 
+  /* the full-screen viewer: turn it around, come closer */
+  const viewer = $('#viewer');
+  const viewerStage = $('#viewer-stage');
+  const closeBtn = $('#viewer-close');
+  if (viewer && viewerStage && stage && openBtn && closeBtn) {
+    const hint = $('#viewer-hint');
+    if (hint && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      hint.textContent = 'drag to turn · scroll to come closer';
+    }
+    let lastFocus = null, shutting = false;
+    const onKey = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      if (e.key === 'Tab') { e.preventDefault(); closeBtn.focus(); }
+    };
+    const open = () => {
+      if (viewerOpen) return;
+      viewerOpen = true;
+      lastFocus = document.activeElement;
+      viewer.hidden = false;
+      document.documentElement.classList.add('viewer-open');
+      stage.classList.remove('show-3d');
+      ks.attach(viewerStage, 'viewer');
+      ks.start();
+      requestAnimationFrame(() => requestAnimationFrame(() => viewer.classList.add('is-open')));
+      closeBtn.focus({ preventScroll: true });
+      addEventListener('keydown', onKey);
+      // the phone's back gesture closes the viewer instead of leaving the page
+      history.pushState({ viewer: true }, '');
+    };
+    const close = (fromHistory = false) => {
+      if (!viewerOpen || shutting) return;
+      shutting = true;
+      removeEventListener('keydown', onKey);
+      viewer.classList.remove('is-open');
+      if (!fromHistory && history.state && history.state.viewer) history.back();
+      setTimeout(() => {
+        viewer.hidden = true;
+        document.documentElement.classList.remove('viewer-open');
+        viewerOpen = false;
+        shutting = false;
+        decide();
+        if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+      }, 450);
+    };
+    addEventListener('popstate', () => { if (viewerOpen) close(true); });
+    openBtn.addEventListener('click', (e) => { e.stopPropagation(); open(); });
+    stage.addEventListener('click', () => { if (view === '3d' && stage.classList.contains('show-3d')) open(); });
+    closeBtn.addEventListener('click', () => close());
+  }
+
   if (hero) new IntersectionObserver(([e]) => { heroOn = e.isIntersecting; decide(); }).observe(hero);
   if (stage) {
     new IntersectionObserver(([e]) => { stageOn = e.isIntersecting; decide(); }, { rootMargin: '25% 0px' }).observe(stage);
@@ -199,6 +252,7 @@ async function setupKeepsake() {
         if (!btn) return;
         view = btn.dataset.view;
         stage.classList.toggle('show-3d', view === '3d' && ks.host === stage);
+        if (openBtn) openBtn.hidden = view !== '3d';
         toggle.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
       });
     }
