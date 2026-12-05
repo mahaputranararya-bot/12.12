@@ -5,8 +5,8 @@
    (sticky) while the first scroll pulls the keepsake into focus */
 .opening {
   position: relative;
-  height: 240vh;
-  height: 240svh;
+  height: 270vh;
+  height: 270svh;
 }
 .gated .opening { height: 100vh; height: 100svh; }
 .opening__sticky {
@@ -124,10 +124,18 @@
    B · Letter
    ================================================================== */
 .letter {
+  position: relative;
+  z-index: 2;
   background: var(--paper);
-  border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
+  /* laid over the end of the opening, like a sheet placed on top */
+  margin-top: -55vh;
+  margin-top: -55svh;
+  box-shadow:
+    0 -1px 0 var(--line),
+    0 -24px 48px -28px rgba(42, 39, 36, .22);
 }
+.gated .letter { margin-top: 0; }
 .letter__meta {
   display: flex;
   justify-content: space-between;
@@ -665,5 +673,21 @@
 @keyframes eq { from { height: 3px; } to { height: 10px; } }
 
 /* the closing: the page warms very slightly as it ends */
-body { transition: background-color 2.4s var(--ease); }
-body.is-ending { background-color: #f2ebdf; }
+/* 3. the notes arrive more slowly: a quieter, more private part */
+.js .notes-teaser .reveal { transition-duration: 1.5s; }
+.js .notes-teaser .reveal--mask { transition-duration: 1.8s; }
+
+/* the corner pill takes the page's current tone */
+.sound { background: color-mix(in srgb, var(--bg, #f6f1e8) 88%, transparent); }
+
+/* 5. moving between the letter page and the notes page */
+@view-transition { navigation: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) { animation: vt-out .45s var(--ease) both; }
+  ::view-transition-new(root) { animation: vt-in .8s var(--ease) .1s both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}
+@keyframes vt-out { to { opacity: 0; transform: translateY(-12px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(16px); } }

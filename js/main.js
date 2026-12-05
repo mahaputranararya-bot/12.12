@@ -72,7 +72,6 @@ function setupFurniture(onLeaveOpening) {
   const bar = $('#progress');
   const where = $('#whereabouts');
   const opening = $('.opening');
-  const closing = $('.closing');
 
   let ticking = false;
   const update = () => {
@@ -105,10 +104,19 @@ function setupFurniture(onLeaveOpening) {
       if (!e.isIntersecting) onLeaveOpening();
     }, { threshold: 0.35 }).observe(opening);
   }
-  if (closing) {
-    new IntersectionObserver(([e]) => {
-      document.body.classList.toggle('is-ending', e.isIntersecting);
-    }, { threshold: 0.4 }).observe(closing);
+  // 2–4. the page's colour follows the section in the middle of the screen
+  const toned = document.querySelectorAll('[data-tone]');
+  if (toned.length) {
+    const root = document.documentElement;
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) root.style.setProperty('--bg', e.target.dataset.tone); });
+    }, { rootMargin: '-50% 0px -50% 0px' });
+    toned.forEach((s) => io.observe(s));
+    if (opening) {
+      new IntersectionObserver(([e]) => {
+        if (e.isIntersecting) root.style.removeProperty('--bg');
+      }, { rootMargin: '-50% 0px -50% 0px' }).observe(opening);
+    }
   }
 }
 
@@ -210,7 +218,7 @@ function setupOpeningDepth() {
   const update = () => {
     ticking = false;
     const r = opening.getBoundingClientRect();
-    const span = Math.max(1, r.height - innerHeight);
+    const span = Math.max(1, r.height - innerHeight * 1.55);
     const p = Math.min(1, Math.max(0, -r.top / span));
     const ease = 1 - Math.pow(1 - p, 2);
     if (keepsake) keepsake.setProgress(p);
