@@ -56,13 +56,11 @@
    Content is visible immediately if animation is off. */
 @media (prefers-reduced-motion: no-preference) {
   .js .opening__date,
-  .js .opening__title,
   .js .opening__begin {
     animation: rise 1.4s var(--ease) both;
   }
-  .js .opening__title { animation-delay: .35s; }
-  .js .opening__begin { animation-delay: 1.1s; }
-  .js .opening__begin::after { animation: draw 1.6s var(--ease) 1.5s both; }
+  .js .opening__begin { animation-delay: 1.6s; }
+  .js .opening__begin::after { animation: draw 1.6s var(--ease) 2s both; }
 }
 @keyframes rise {
   from { opacity: 0; transform: translateY(12px); }
@@ -130,12 +128,9 @@
   gap: clamp(72px, 12vw, 120px);
   align-items: start;
 }
+.print { width: 100%; max-width: 940px; }
 @media (min-width: 900px) {
-  .memories__grid {
-    grid-template-columns: 1.25fr 1fr;
-    gap: 72px;
-  }
-  .memories__grid > :last-child { margin-top: 160px; }
+  .memories__grid > .polaroid { margin: 0 12% 0 auto; }
 }
 
 /* print: the proposal display, framed like a photographic print */
@@ -150,11 +145,12 @@
 }
 .print__stage {
   position: relative;
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 4 / 3;
   overflow: hidden;
   background: #ece4d6;
 }
-.print__stage > img,
+.print__stage picture { position: absolute; inset: 0; }
+.print__stage img,
 .print__stage > canvas,
 .print__stage > .ph {
   position: absolute;
@@ -162,20 +158,23 @@
   width: 100%;
   height: 100%;
 }
-.print__stage > img {
+.print__stage img {
   object-fit: cover;
+  object-position: 50% 30%;
   will-change: transform;
+  transition: opacity 1s var(--ease);
 }
 .print__stage > canvas {
   opacity: 0;
   transition: opacity 1s var(--ease);
 }
 .print__stage.show-3d > canvas { opacity: 1; }
-.print__stage.show-3d > img { opacity: 0; }
-.print__stage > img { transition: opacity 1s var(--ease); }
+.print__stage.show-3d img { opacity: 0; }
+.print__stage > canvas { display: block; }
 
 .print__caption {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
@@ -460,9 +459,173 @@
    Soft date gate (only when enabled in js/config.js)
    ================================================================== */
 .gated main,
-.gated .opening__begin { display: none; }
+.gated .opening__foot,
+.gated .progress,
+.gated .whereabouts,
+.gated .sound { display: none; }
 .gate-note {
   margin-top: 28px;
   font-size: 13px;
   color: var(--grey);
 }
+
+/* ==================================================================
+   Details added in the second pass
+   ================================================================== */
+
+/* opening */
+.opening__for {
+  margin: 26px 0 0;
+  font-family: var(--serif);
+  font-size: 19px;
+  color: var(--grey);
+}
+.opening__foot {
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.opening__hint {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: .08em;
+  color: var(--grey);
+  opacity: .8;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .js .opening__for { animation: rise 1.4s var(--ease) 1.4s both; }
+  .js .opening__hint { animation: rise 1.4s var(--ease) 1.9s both; }
+  /* the title arrives word by word, as if written slowly */
+  .js .opening__title .w {
+    display: inline-block;
+    animation: word 1.3s var(--ease) both;
+    animation-delay: calc(.35s + var(--i) * 90ms);
+  }
+}
+@keyframes word {
+  from { opacity: 0; transform: translateY(.35em); filter: blur(4px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+
+/* split words used by the closing too */
+.js .closing__lines .w {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(.3em);
+  transition: opacity 1.4s var(--ease), transform 1.4s var(--ease);
+  transition-delay: calc(var(--i) * 140ms);
+}
+.js .closing__lines.is-in .w { opacity: 1; transform: none; }
+
+/* headings rise out of a mask line */
+.js .reveal--mask {
+  opacity: 1;
+  transform: none;
+  clip-path: inset(0 0 100% 0);
+  translate: 0 .4em;
+  transition: clip-path 1.2s var(--ease), translate 1.2s var(--ease);
+  transition-delay: var(--d, 0ms);
+}
+.js .reveal--mask.is-in { clip-path: inset(0 0 0 0); translate: 0 0; }
+.reveal--mask { padding-bottom: .14em; margin-bottom: -.14em; }
+
+/* the print is uncovered from the bottom, like a print sliding out */
+.js .print.reveal .print__stage {
+  clip-path: inset(100% 0 0 0);
+  transition: clip-path 1.6s var(--ease) .2s;
+}
+.js .print.reveal.is-in .print__stage { clip-path: inset(0 0 0 0); }
+
+/* the polaroid develops: pale and flat first, then the colour comes in */
+.js .develop img {
+  filter: sepia(.1) saturate(.05) contrast(.55) brightness(1.45);
+  transition: filter 4.5s cubic-bezier(.3, .1, .2, 1) .5s;
+}
+.js .polaroid.is-in .develop img {
+  filter: sepia(.1) saturate(.9) contrast(.93) brightness(1.02);
+}
+.js .polaroid.reveal { transform: rotate(-4deg) translateY(16px); }
+.js .polaroid.reveal.is-in { transform: rotate(-1.5deg); }
+@media (hover: hover) {
+  .js .polaroid.reveal.is-in:hover { transform: rotate(-.5deg) translateY(-4px); }
+}
+
+/* reading progress: a hairline at the very top */
+.progress {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  z-index: 40;
+  pointer-events: none;
+}
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--wine);
+  opacity: .7;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+/* where you are: a small label in the corner */
+.whereabouts {
+  position: fixed;
+  left: var(--gutter);
+  bottom: max(18px, env(safe-area-inset-bottom));
+  margin: 0;
+  z-index: 40;
+  font-size: 11px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--grey);
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity .7s var(--ease), transform .7s var(--ease);
+  pointer-events: none;
+}
+.whereabouts.is-on { opacity: 1; transform: none; }
+@media (max-width: 899px) { .whereabouts { display: none; } }
+
+/* sound toggle */
+.sound {
+  position: fixed;
+  right: calc(var(--gutter) - 10px);
+  bottom: max(8px, calc(env(safe-area-inset-bottom) - 10px));
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  font: 500 11px/1 var(--sans);
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--grey);
+  background: rgba(246, 241, 232, .88);
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 14px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .7s var(--ease), color .4s var(--ease);
+}
+.sound.is-on { opacity: 1; }
+.sound:hover, .sound[aria-pressed="true"] { color: var(--ink); }
+.sound__bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; }
+.sound__bars i {
+  width: 2px;
+  height: 3px;
+  background: currentColor;
+  transition: height .4s var(--ease);
+}
+.sound[aria-pressed="true"] .sound__bars i { background: var(--wine); }
+@media (prefers-reduced-motion: no-preference) {
+  .sound[aria-pressed="true"] .sound__bars i { animation: eq 1.1s ease-in-out infinite alternate; }
+  .sound[aria-pressed="true"] .sound__bars i:nth-child(2) { animation-delay: -.4s; }
+  .sound[aria-pressed="true"] .sound__bars i:nth-child(3) { animation-delay: -.8s; }
+}
+@keyframes eq { from { height: 3px; } to { height: 10px; } }
+
+/* the closing: the page warms very slightly as it ends */
+body { transition: background-color 2.4s var(--ease); }
+body.is-ending { background-color: #f2ebdf; }
