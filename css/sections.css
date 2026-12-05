@@ -176,7 +176,8 @@
 }
 .print { width: 100%; max-width: 940px; }
 @media (min-width: 900px) {
-  .memories__grid > .polaroid { margin: 0 12% 0 auto; }
+  .memories__grid > .polaroid { margin: 0 auto; }
+  .memories__grid > .print { margin-inline: auto; }
 }
 
 /* print: the proposal display, framed like a photographic print */
