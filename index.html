@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>12 December</title>
+  <meta name="description" content="A little place for something that mattered.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f6f1e8">
+  <meta property="og:title" content="12 December">
+  <meta property="og:description" content="A little place for something that mattered.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Inter:wght@400;500&display=swap">
+
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/sections.css">
+
+  <script>document.documentElement.classList.add('js');</script>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
+                   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+  </script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+
+  <!-- ============================================================
+       A · Opening
+       ============================================================ -->
+  <header class="opening" id="top">
+    <div class="opening__inner">
+      <p class="opening__date">12 December 2026</p>
+      <h1 class="opening__title">A little place for something that mattered.</h1>
+      <p class="gate-note" id="gate-note" hidden></p>
+    </div>
+    <a class="opening__begin" href="#letter">begin</a>
+  </header>
+
+  <main>
+
+    <!-- ============================================================
+         B · The letter
+         (Replace the placeholder paragraphs with the letter, one <p> per paragraph.)
+         ============================================================ -->
+    <article class="section letter" id="letter" aria-labelledby="letter-title">
+      <div class="wrap narrow">
+        <div class="letter__meta">
+          <h2 class="eyebrow" id="letter-title">a letter</h2>
+          <span class="letter__date">12 · 12 · 2026</span>
+        </div>
+
+        <div class="prose" data-reveal-children>
+          <p class="placeholder">The letter will be placed here, paragraph by paragraph, exactly as written.</p>
+        </div>
+
+        <p class="letter__sign reveal" data-placeholder>&mdash;</p>
+      </div>
+    </article>
+
+    <!-- ============================================================
+         C · 12 December 2025
+         ============================================================ -->
+    <section class="section memories" id="memories" aria-labelledby="memories-title">
+      <div class="wrap">
+        <div class="section__head">
+          <p class="eyebrow reveal">the day</p>
+          <h2 class="heading reveal" style="--d:120ms" id="memories-title">12 December 2025</h2>
+        </div>
+
+        <div class="memories__grid">
+
+          <!-- the proposal display -->
+          <figure class="print reveal">
+            <div class="print__frame">
+              <div class="print__stage" id="proposal-stage">
+                <!-- When the photo is added this becomes:
+                     <img src="assets/photos/proposal-1200.jpg" ... alt="..."> -->
+                <div class="ph" role="img" aria-label="Photograph of the proposal display, to be added">the photograph of the board,<br>the flowers and the bear</div>
+              </div>
+            </div>
+            <figcaption class="print__caption">
+              <span>the board, the flowers, the bear</span>
+              <span class="view-toggle" id="view-toggle" role="group" aria-label="View" hidden>
+                <button type="button" data-view="3d" aria-pressed="true">reconstruction</button>
+                <button type="button" data-view="photo" aria-pressed="false">photograph</button>
+              </span>
+            </figcaption>
+          </figure>
+
+          <!-- the photobooth -->
+          <figure class="polaroid reveal" style="--d:150ms">
+            <div class="polaroid__photo film">
+              <div class="ph" role="img" aria-label="Photobooth photograph, to be added">the photobooth<br>photograph</div>
+            </div>
+            <figcaption class="polaroid__caption">12 · 12 · 2025</figcaption>
+          </figure>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         D · The notes
+         ============================================================ -->
+    <section class="section notes-teaser" id="notes" aria-labelledby="notes-title">
+      <div class="wrap narrow">
+        <div class="section__head">
+          <p class="eyebrow reveal">the notes</p>
+          <h2 class="heading reveal" style="--d:120ms" id="notes-title">the days i never got to tell you about</h2>
+        </div>
+        <div class="prose" data-reveal-children>
+          <!-- DRAFT, waiting for approval -->
+          <p>After things changed, I still had so many ordinary things I wanted to tell you. Something funny at school, what I ate, a random thought, how the day went.</p>
+          <p>I didn&rsquo;t have the same place to put them anymore, so I started writing them down, as if I were telling you anyway.</p>
+          <p>These are a few of them.</p>
+        </div>
+        <a class="notes-teaser__link reveal" href="notes.html">read the notes <span class="arrow" aria-hidden="true"></span></a>
+      </div>
+    </section>
+
+    <!-- ============================================================
+         E · Music
+         ============================================================ -->
+    <section class="section music" id="music" aria-label="Music">
+      <div class="wrap">
+        <div class="player reveal" id="player" data-spotify="spotify:track:2LlOeW5rVcvl3QcPNPcDus">
+          <div class="player__row">
+            <button class="player__btn" id="player-btn" type="button" aria-pressed="false" aria-label="Play “Always” by Daniel Caesar" disabled>
+              <svg class="i-play" viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3.2v11.6L14.5 9z" fill="currentColor"/></svg>
+              <svg class="i-pause" viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3h2.6v12H5zM10.4 3H13v12h-2.6z" fill="currentColor"/></svg>
+            </button>
+            <div>
+              <p class="player__title">Always</p>
+              <p class="player__artist">Daniel Caesar</p>
+            </div>
+          </div>
+          <div class="player__bar" aria-hidden="true"><span id="player-progress"></span></div>
+          <div class="player__embed" id="player-embed"></div>
+          <div class="player__links">
+            <a href="https://open.spotify.com/track/2LlOeW5rVcvl3QcPNPcDus" target="_blank" rel="noopener">open in Spotify</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ============================================================
+       F · Closing  (DRAFT lines, waiting for approval)
+       ============================================================ -->
+  <footer class="closing" id="closing">
+    <div>
+      <p class="closing__lines reveal">Thank you, for all of it.</p>
+      <p class="closing__mark reveal" style="--d:300ms">12 · 12</p>
+    </div>
+  </footer>
+
+</body>
+</html>
