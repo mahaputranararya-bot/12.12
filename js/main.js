@@ -134,8 +134,9 @@ function setupPhotoParallax() {
 }
 
 /* ------------------------------------------------------------------
-   3D reconstruction: loaded only when enabled, supported, and near.
-   The photograph stays underneath as the fallback.
+   The keepsake in 3D. One canvas, which lives behind the opening and
+   moves into the photograph's frame further down. The photograph
+   stays underneath as the fallback.
    ------------------------------------------------------------------ */
 function webglAvailable() {
   try {
@@ -144,35 +145,84 @@ function webglAvailable() {
   } catch { return false; }
 }
 
-function setupReconstruction() {
+async function setupKeepsake() {
+  const hero = $('#opening-scene');
   const stage = $('#proposal-stage');
-  if (!stage || !config.reconstruction.enabled || reduceMotion || !webglAvailable()) return;
+  if (!config.reconstruction.enabled || !webglAvailable() || (!hero && !stage)) return;
 
-  const io = new IntersectionObserver(async (entries) => {
-    if (!entries.some((e) => e.isIntersecting)) return;
-    io.disconnect();
-    try {
-      const { mountProposal } = await import('./scene/proposal.js');
-      await mountProposal(stage);
-      requestAnimationFrame(() => stage.classList.add('show-3d'));
-      setupViewToggle(stage);
-    } catch (err) {
-      console.warn('3D view unavailable, keeping the photograph.', err);
+  let ks;
+  try {
+    const { createKeepsake } = await import('./scene/proposal.js');
+    ks = await createKeepsake();
+  } catch (err) {
+    console.warn('3D view unavailable, keeping the photograph.', err);
+    return;
+  }
+
+  let heroOn = false, stageOn = false, view = '3d';
+  const decide = () => {
+    if (stage && stageOn) {
+      ks.attach(stage, 'stage');
+      hero && hero.classList.remove('is-ready');
+      requestAnimationFrame(() => stage.classList.toggle('show-3d', view === '3d'));
+      ks.start();
+    } else if (hero && heroOn) {
+      ks.attach(hero, 'hero');
+      stage && stage.classList.remove('show-3d');
+      requestAnimationFrame(() => hero.classList.add('is-ready'));
+      ks.start();
+    } else {
+      ks.stop();
     }
-  }, { rootMargin: '100% 0px' });
-  io.observe(stage);
+  };
+
+  if (hero) new IntersectionObserver(([e]) => { heroOn = e.isIntersecting; decide(); }).observe(hero);
+  if (stage) {
+    new IntersectionObserver(([e]) => { stageOn = e.isIntersecting; decide(); }, { rootMargin: '25% 0px' }).observe(stage);
+    const toggle = $('#view-toggle');
+    if (toggle) {
+      toggle.hidden = false;
+      toggle.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-view]');
+        if (!btn) return;
+        view = btn.dataset.view;
+        stage.classList.toggle('show-3d', view === '3d' && ks.host === stage);
+        toggle.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      });
+    }
+  }
 }
 
-function setupViewToggle(stage) {
-  const toggle = $('#view-toggle');
-  if (!toggle) return;
-  toggle.hidden = false;
-  toggle.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-view]');
-    if (!btn) return;
-    stage.classList.toggle('show-3d', btn.dataset.view === '3d');
-    toggle.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
-  });
+/* ------------------------------------------------------------------
+   The opening's first scroll: the words drift away and the keepsake
+   behind them comes into focus.
+   ------------------------------------------------------------------ */
+function setupOpeningDepth() {
+  const opening = $('.opening');
+  const sticky = $('.opening__sticky');
+  if (!opening || !sticky) return;
+  const blurMax = innerWidth < 700 ? 5 : 7;
+  if (reduceMotion) {
+    sticky.style.setProperty('--blur', `${blurMax * 0.6}px`);
+    return;
+  }
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const r = opening.getBoundingClientRect();
+    const span = Math.max(1, r.height - innerHeight);
+    const p = Math.min(1, Math.max(0, -r.top / span));
+    const ease = 1 - Math.pow(1 - p, 2);
+    sticky.style.setProperty('--blur', `${(blurMax * (1 - ease)).toFixed(2)}px`);
+    sticky.style.setProperty('--zoom', (1.06 - 0.06 * ease).toFixed(4));
+    sticky.style.setProperty('--scrim', (1 - ease * 0.9).toFixed(3));
+    sticky.style.setProperty('--words', Math.max(0, 1 - p * 1.8).toFixed(3));
+    sticky.style.setProperty('--drift', `${(-p * 60).toFixed(1)}px`);
+  };
+  addEventListener('scroll', () => {
+    if (!ticking) { ticking = true; requestAnimationFrame(update); }
+  }, { passive: true });
+  update();
 }
 
 /* ------------------------------------------------------------------
@@ -272,5 +322,6 @@ if (!gated) {
   const music = setupMusic();
   setupFurniture(() => music.reveal());
   setupPhotoParallax();
-  setupReconstruction();
+  setupOpeningDepth();
+  setupKeepsake();
 }
