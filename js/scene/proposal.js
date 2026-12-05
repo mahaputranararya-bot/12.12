@@ -745,6 +745,62 @@ function buildBox(glowTex) {
 }
 
 /* ------------------------------------------------------------------
+   The photobooth polaroid (only in the opening): the real, graded
+   photograph in a white frame with its handwritten date
+   ------------------------------------------------------------------ */
+async function buildPolaroid() {
+  const img = new Image();
+  img.src = 'assets/photos/photobooth-700.jpg';
+  await img.decode();
+  try { await document.fonts.load('90px Caveat'); } catch { /* fall back */ }
+
+  // one canvas for the face: paper, photograph, caption
+  const CW = 820, CH = 1340, M = 55, PW = CW - 2 * M, PH = Math.round(PW * 1.5);
+  const [c, g] = canvas(CW, CH);
+  const [r, rg] = canvas(CW, CH);
+  g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, CW, CH);
+  for (let i = 0; i < 9000; i++) {
+    g.fillStyle = `rgba(120,110,95,${rr(0.015, 0.05)})`;
+    g.fillRect(rand() * CW, rand() * CH, 1, 1);
+  }
+  g.drawImage(img, M, M, PW, PH);
+  // a faint inner shadow where the print meets the frame
+  g.strokeStyle = 'rgba(0,0,0,0.12)'; g.lineWidth = 3; g.strokeRect(M, M, PW, PH);
+  g.fillStyle = '#4a453f';
+  g.font = '92px Caveat, "Segoe Print", cursive';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('12 · 12 · 2025', CW / 2, M + PH + (CH - M - PH) / 2);
+  // matte paper frame, glossy print
+  rg.fillStyle = '#d0d0d0'; rg.fillRect(0, 0, CW, CH);
+  rg.fillStyle = '#5a5a5a'; rg.fillRect(M, M, PW, PH);
+
+  const W = 0.9, H = W * CH / CW;
+  // a very slight curl, like a real print
+  const bent = () => {
+    const geo = new THREE.PlaneGeometry(W, H, 18, 4);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i) / (W / 2), y = pos.getY(i) / (H / 2);
+      pos.setZ(i, 0.025 * x * x + 0.01 * y * y);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const group = new THREE.Group();
+  const face = new THREE.Mesh(bent(), new THREE.MeshStandardMaterial({
+    map: tex(c), roughnessMap: tex(r, false), roughness: 1, envMapIntensity: 0.8,
+  }));
+  face.castShadow = true; face.receiveShadow = true;
+  const back = new THREE.Mesh(bent(), new THREE.MeshStandardMaterial({ color: 0xf1eee8, roughness: 0.9 }));
+  back.rotation.y = Math.PI;
+  back.position.z = -0.004;
+  back.castShadow = true;
+  group.add(face, back);
+  group.userData.size = { W, H };
+  return group;
+}
+
+/* ------------------------------------------------------------------
    The world: built once
    ------------------------------------------------------------------ */
 async function buildWorld(renderer) {
@@ -853,9 +909,20 @@ async function buildWorld(renderer) {
     pose(box, new THREE.Vector3(0.85, -0.05, 0.8), [0.14, -0.64, 0.12]),
   ];
 
+  // the polaroid floats nearest, then comes to rest lying on the floor
+  // in front of the board, a little turned, as if it had been set down
+  let polaroid = null;
+  try {
+    polaroid = await buildPolaroid();
+    polaroid.rotation.set(-Math.PI / 2, 0, 0.32);
+    polaroid.position.set(-0.55, 0.03, 0.75);
+    scene.add(polaroid);
+    poses.push(pose(polaroid, new THREE.Vector3(0.45, 2.2, 2.2), [0.12, -0.3, 0.14]));
+  } catch { polaroid = null; }
+
   return {
     scene, board, box, key, keyBase: key.position.clone(), bulbs: box.userData.bulbs, glows: box.userData.glows,
-    room, catcher, poses,
+    room, catcher, poses, polaroid,
   };
 }
 
@@ -878,7 +945,7 @@ export async function createKeepsake() {
     'A reconstruction of the proposal display: a felt letter board reading “May I be your boyfriend? 12 Dec 25”, beside an open black box with red roses, fairy lights and a small teddy bear.');
 
   const world = await buildWorld(renderer);
-  const { scene, key, keyBase, bulbs, glows, room, catcher, poses } = world;
+  const { scene, key, keyBase, bulbs, glows, room, catcher, poses, polaroid } = world;
   const roomBg = scene.background;
   let progress = 0;  // 0: floating (opening) … 1: at rest against the wall
 
@@ -966,6 +1033,8 @@ export async function createKeepsake() {
     const p = mode === 'hero' ? progress : 1;
     const e = p * p * (3 - 2 * p); // smoothstep
     const settle = 1 - e;
+    // the polaroid belongs to the opening only; the frame below stays faithful to the photo
+    if (polaroid) polaroid.visible = mode === 'hero';
     poses.forEach((ps, i) => {
       const sway = reduce ? 0 : settle;
       const bob = Math.sin(t * 0.7 + i * 1.9) * 0.06 * sway;
