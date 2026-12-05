@@ -760,13 +760,16 @@ async function buildWorld(renderer) {
   const WALL_Z = -0.9;
   const plaster = grainTexture(512, 0.5, 0);
   plaster.repeat.set(10, 5);
+  const room = [];
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 30),
-    new THREE.MeshStandardMaterial({ color: 0xd8cdbc, roughness: 0.8, bumpMap: plaster, bumpScale: 0.3 }));
+    new THREE.MeshStandardMaterial({ color: 0xd8cdbc, roughness: 0.8, bumpMap: plaster, bumpScale: 0.3, transparent: true }));
+  room.push(floor.material);
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
   scene.add(floor);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(60, 30),
-    new THREE.MeshStandardMaterial({ color: 0xe8e0d3, roughness: 0.95, bumpMap: plaster, bumpScale: 0.5 }));
+    new THREE.MeshStandardMaterial({ color: 0xe8e0d3, roughness: 0.95, bumpMap: plaster, bumpScale: 0.5, transparent: true }));
+  room.push(wall.material);
   wall.position.set(0, 15, WALL_Z);
   wall.receiveShadow = true;
   scene.add(wall);
@@ -779,7 +782,14 @@ async function buildWorld(renderer) {
       g.fillStyle = lg; g.fillRect(0, 0, 8, 64); return tex(c);
     })(), transparent: true, depthWrite: false }));
   skirt.position.set(0, 0.3, WALL_Z + 0.002);
+  room.push(skirt.material);
   scene.add(skirt);
+  // catches the shadows of the floating objects while the room is not there
+  const catcher = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), new THREE.ShadowMaterial({ opacity: 0.16 }));
+  catcher.rotation.x = -Math.PI / 2;
+  catcher.position.y = 0.001;
+  catcher.receiveShadow = true;
+  scene.add(catcher);
 
   /* the objects */
   const board = await buildBoard();
@@ -805,6 +815,7 @@ async function buildWorld(renderer) {
   const contact = (x, w, d, z, rotX = -Math.PI / 2, y = 0.004) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d),
       new THREE.MeshBasicMaterial({ map: spotTex, transparent: true, depthWrite: false }));
+    room.push(m.material);
     m.rotation.x = rotX;
     m.position.set(x, y, z);
     scene.add(m);
@@ -830,7 +841,22 @@ async function buildWorld(renderer) {
   scene.add(fill);
   scene.add(new THREE.HemisphereLight(0xfff6ea, 0xc6b7a0, 0.55));
 
-  return { scene, board, box, key, keyBase: key.position.clone(), bulbs: box.userData.bulbs, glows: box.userData.glows };
+  // where each object rests, and where it floats in the opening
+  const pose = (obj, dPos, rot) => {
+    const rest = { p: obj.position.clone(), q: obj.quaternion.clone() };
+    const fp = rest.p.clone().add(dPos);
+    const fq = new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0], rot[1], rot[2]));
+    return { obj, rest, float: { p: fp, q: fq } };
+  };
+  const poses = [
+    pose(board, new THREE.Vector3(-0.85, 0.15, 1.1), [-0.16, 0.58, -0.09]),
+    pose(box, new THREE.Vector3(0.85, -0.05, 0.8), [0.14, -0.64, 0.12]),
+  ];
+
+  return {
+    scene, board, box, key, keyBase: key.position.clone(), bulbs: box.userData.bulbs, glows: box.userData.glows,
+    room, catcher, poses,
+  };
 }
 
 /* ------------------------------------------------------------------
@@ -840,7 +866,7 @@ export async function createKeepsake() {
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const hover = window.matchMedia('(hover: hover)').matches;
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -852,7 +878,9 @@ export async function createKeepsake() {
     'A reconstruction of the proposal display: a felt letter board reading “May I be your boyfriend? 12 Dec 25”, beside an open black box with red roses, fairy lights and a small teddy bear.');
 
   const world = await buildWorld(renderer);
-  const { scene, key, keyBase, bulbs, glows } = world;
+  const { scene, key, keyBase, bulbs, glows, room, catcher, poses } = world;
+  const roomBg = scene.background;
+  let progress = 0;  // 0: floating (opening) … 1: at rest against the wall
 
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
   const target = new THREE.Vector3();
@@ -862,9 +890,9 @@ export async function createKeepsake() {
   const FRAMES = {
     stage: { cx: -0.45, cy: 1.6, w: 5.75, h: 3.7, margin: 1.08, lift: 0, pitch: 7, fov: 28 },
     // in the opening the objects sit low, leaving the wall for the words
-    hero:  { cx: -0.45, cy: 1.6, w: 5.75, h: 3.7, margin: 1.55, lift: 0.16, pitch: 5, fov: 30 },
+    hero:  { cx: -0.45, cy: 1.75, w: 6.4, h: 4.2, margin: 1.5, lift: 0.14, pitch: 5, fov: 30 },
   };
-  let host = null, mode = 'stage';
+  let host = null, mode = 'stage', spread = 1;
 
   const fit = () => {
     if (!host) return;
@@ -872,7 +900,8 @@ export async function createKeepsake() {
     if (!w || !h) return;
     const f = FRAMES[mode];
     const portrait = w / h < 0.8;
-    const ratio = mode === 'hero' ? (SMALL ? 1 : 1.25) : (SMALL ? 1.75 : 1.5);
+    spread = portrait ? 0.2 : 1; // on a tall screen they float closer together
+    const ratio = mode === 'hero' ? 1.5 : (SMALL ? 1.75 : 1.5);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, ratio));
     renderer.setSize(w, h, false);
     camera.fov = f.fov;
@@ -912,6 +941,7 @@ export async function createKeepsake() {
   }
 
   let running = false, raf = 0;
+  const _q = new THREE.Quaternion(), _fq = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3();
   const clock = new THREE.Clock();
 
   const frame = () => {
@@ -923,7 +953,7 @@ export async function createKeepsake() {
     look.y += (look.ty - look.y) * k;
     look.boost *= 0.965;
 
-    const yaw = THREE.MathUtils.degToRad(look.x * (mode === 'hero' ? 4.5 : 3.2));
+    const yaw = THREE.MathUtils.degToRad(look.x * (mode === 'hero' ? 2.5 : 3.2));
     const pitch = THREE.MathUtils.degToRad(pitchBase + look.y * 2.4);
     camera.position.set(
       target.x + Math.sin(yaw) * Math.cos(pitch) * dist,
@@ -931,6 +961,29 @@ export async function createKeepsake() {
       target.z + Math.cos(yaw) * Math.cos(pitch) * dist,
     );
     camera.lookAt(target);
+
+    // the objects: floating and turning in the opening, at rest otherwise
+    const p = mode === 'hero' ? progress : 1;
+    const e = p * p * (3 - 2 * p); // smoothstep
+    const settle = 1 - e;
+    poses.forEach((ps, i) => {
+      const sway = reduce ? 0 : settle;
+      const bob = Math.sin(t * 0.7 + i * 1.9) * 0.06 * sway;
+      const turn = Math.sin(t * 0.33 + i * 2.4) * 0.12 * sway + look.x * 0.32 * settle;
+      const nod = Math.sin(t * 0.41 + i) * 0.04 * sway + look.y * 0.14 * settle;
+      _q.setFromEuler(_e.set(nod, turn, 0));
+      _fq.copy(ps.float.q).multiply(_q);
+      ps.obj.quaternion.slerpQuaternions(_fq, ps.rest.q, e);
+      _v.copy(ps.float.p);
+      _v.x = ps.rest.p.x + (_v.x - ps.rest.p.x) * spread;
+      _v.z = ps.rest.p.z + (_v.z - ps.rest.p.z) * (0.4 + 0.6 * spread);
+      ps.obj.position.lerpVectors(_v, ps.rest.p, e);
+      ps.obj.position.y += bob;
+    });
+    const roomA = mode === 'hero' ? THREE.MathUtils.smoothstep(p, 0.55, 1) : 1;
+    room.forEach((m) => { m.opacity = roomA; m.visible = roomA > 0.01; });
+    catcher.material.opacity = 0.16 * (1 - roomA);
+    scene.background = mode === 'hero' ? null : roomBg;
 
     // the lamp drifts a little with the hand, so the shadows move
     key.position.set(keyBase.x + look.x * 1.6, keyBase.y - look.y * 0.8, keyBase.z);
@@ -972,5 +1025,7 @@ export async function createKeepsake() {
       if (!raf) raf = requestAnimationFrame(frame);
     },
     stop() { running = false; },
+    /* how far the opening has been scrolled, 0 … 1 */
+    setProgress(v) { progress = Math.min(1, Math.max(0, v)); },
   };
 }

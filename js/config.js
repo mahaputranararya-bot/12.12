@@ -16,12 +16,13 @@ export const config = {
     enabled: true,
   },
 
-  // Music: "Always" by Daniel Caesar, through Spotify's own player.
+  // Music: "Always" by Daniel Caesar.
   music: {
+    // The site's own copy of the song. Remove this line to use Spotify instead.
+    file: 'assets/audio/always.mp3',
     spotifyUri: 'spotify:track:2LlOeW5rVcvl3QcPNPcDus',
-    // Try to start the song at the visitor's first tap or click.
-    // Browsers only allow sound after a tap, and some (iPhone Safari
-    // especially) may still ask for the play button to be pressed.
+    // Start the song at the visitor's first tap, click or key press.
+    // (Browsers never allow sound before the visitor has touched the page.)
     startOnFirstTouch: true,
   },
 };

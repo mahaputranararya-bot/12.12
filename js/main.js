@@ -145,6 +145,8 @@ function webglAvailable() {
   } catch { return false; }
 }
 
+let keepsake = null;
+
 async function setupKeepsake() {
   const hero = $('#opening-scene');
   const stage = $('#proposal-stage');
@@ -154,6 +156,8 @@ async function setupKeepsake() {
   try {
     const { createKeepsake } = await import('./scene/proposal.js');
     ks = await createKeepsake();
+    keepsake = ks;
+    window.dispatchEvent(new Event('scroll'));
   } catch (err) {
     console.warn('3D view unavailable, keeping the photograph.', err);
     return;
@@ -201,11 +205,7 @@ function setupOpeningDepth() {
   const opening = $('.opening');
   const sticky = $('.opening__sticky');
   if (!opening || !sticky) return;
-  const blurMax = innerWidth < 700 ? 5 : 7;
-  if (reduceMotion) {
-    sticky.style.setProperty('--blur', `${blurMax * 0.6}px`);
-    return;
-  }
+  if (reduceMotion) return;
   let ticking = false;
   const update = () => {
     ticking = false;
@@ -213,9 +213,8 @@ function setupOpeningDepth() {
     const span = Math.max(1, r.height - innerHeight);
     const p = Math.min(1, Math.max(0, -r.top / span));
     const ease = 1 - Math.pow(1 - p, 2);
-    sticky.style.setProperty('--blur', `${(blurMax * (1 - ease)).toFixed(2)}px`);
-    sticky.style.setProperty('--zoom', (1.06 - 0.06 * ease).toFixed(4));
-    sticky.style.setProperty('--scrim', (1 - ease * 0.9).toFixed(3));
+    if (keepsake) keepsake.setProgress(p);
+    sticky.style.setProperty('--scrim', (1 - ease).toFixed(3));
     sticky.style.setProperty('--words', Math.max(0, 1 - p * 1.8).toFixed(3));
     sticky.style.setProperty('--drift', `${(-p * 60).toFixed(1)}px`);
   };
@@ -226,22 +225,19 @@ function setupOpeningDepth() {
 }
 
 /* ------------------------------------------------------------------
-   Music: Spotify's iFrame API. It may start at the first tap; the
-   sound button in the corner and the play button always control it.
+   Music: "Always". Plays the site's own file when there is one (so it
+   can start at the first tap), otherwise Spotify's player. The sound
+   button in the corner and the play button always control it.
    ------------------------------------------------------------------ */
 function setupMusic() {
   const embed = $('#player-embed');
   const btn = $('#player-btn');
   const bar = $('#player-progress');
   const sound = $('#sound');
-  if (!embed) return { reveal() {} };
+  if (!btn && !sound) return { reveal() {} };
 
-  let controller = null;
-  let started = false;
   let playing = false;
-  let chosenSilence = false;   // the visitor turned it off: never start again by itself
-  let pendingUntil = 0;        // a first tap that came before the player was ready
-
+  let chosenSilence = false;   // she turned it off: never start again by itself
   const label = sound && sound.querySelector('.sound__label');
   const render = () => {
     if (btn) {
@@ -255,54 +251,87 @@ function setupMusic() {
     }
   };
 
-  const start = () => {
-    if (!controller) return;
-    if (!started) { controller.play(); started = true; } else controller.resume();
-  };
-  const toggle = () => {
-    if (!controller) return;
-    if (playing) { controller.pause(); chosenSilence = true; } else start();
-  };
-
-  window.onSpotifyIframeApiReady = (IFrameAPI) => {
-    IFrameAPI.createController(embed, { uri: config.music.spotifyUri, width: '100%', height: 80 }, (ctrl) => {
-      controller = ctrl;
-      if (btn) btn.disabled = false;
-      ctrl.addListener('playback_update', (e) => {
-        const { isPaused, position, duration } = e.data;
-        playing = !isPaused;
-        if (playing) started = true;
-        if (bar && duration) bar.style.transform = `scaleX(${Math.min(position / duration, 1)})`;
-        render();
-      });
-      if (pendingUntil && performance.now() < pendingUntil) start();
+  let play, pause;
+  if (config.music.file) {
+    /* the site's own audio file */
+    if (embed) embed.remove();
+    const audio = new Audio(config.music.file);
+    audio.preload = 'auto';
+    let fade = 0;
+    const fadeTo = (v, ms, done) => {
+      cancelAnimationFrame(fade);
+      const from = audio.volume, t0 = performance.now();
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / ms);
+        audio.volume = Math.min(1, Math.max(0, from + (v - from) * k));
+        if (k < 1) fade = requestAnimationFrame(step); else if (done) done();
+      };
+      fade = requestAnimationFrame(step);
+    };
+    play = () => {
+      audio.volume = 0;
+      const p = audio.play();
+      if (p && p.catch) p.catch(() => {});
+      fadeTo(1, 2500);
+    };
+    pause = () => fadeTo(0, 600, () => audio.pause());
+    audio.addEventListener('play', () => { playing = true; render(); });
+    audio.addEventListener('pause', () => { playing = false; render(); });
+    audio.addEventListener('ended', () => { playing = false; render(); });
+    audio.addEventListener('timeupdate', () => {
+      if (bar && audio.duration) bar.style.transform = `scaleX(${audio.currentTime / audio.duration})`;
     });
-  };
+    if (btn) btn.disabled = false;
+  } else if (embed) {
+    /* Spotify's iFrame API */
+    let controller = null, started = false, pendingUntil = 0;
+    play = () => {
+      if (!controller) { pendingUntil = performance.now() + 4000; return; }
+      if (!started) { controller.play(); started = true; } else controller.resume();
+    };
+    pause = () => controller && controller.pause();
+    window.onSpotifyIframeApiReady = (IFrameAPI) => {
+      IFrameAPI.createController(embed, { uri: config.music.spotifyUri, width: '100%', height: 80 }, (ctrl) => {
+        controller = ctrl;
+        if (btn) btn.disabled = false;
+        ctrl.addListener('playback_update', (e) => {
+          const { isPaused, position, duration } = e.data;
+          playing = !isPaused;
+          if (playing) started = true;
+          if (bar && duration) bar.style.transform = `scaleX(${Math.min(position / duration, 1)})`;
+          render();
+        });
+        if (pendingUntil && performance.now() < pendingUntil) play();
+      });
+    };
+    const load = () => {
+      const s = document.createElement('script');
+      s.src = 'https://open.spotify.com/embed/iframe-api/v1';
+      s.async = true;
+      document.head.appendChild(s);
+    };
+    if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2500 });
+    else setTimeout(load, 1200);
+  } else {
+    return { reveal() {} };
+  }
 
+  const toggle = () => {
+    if (playing) { pause(); chosenSilence = true; } else play();
+  };
   btn && btn.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
   sound && sound.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
 
-  // start at the first real interaction (a tap, a click, a key)
+  // start at her first touch, tap, click or key
   if (config.music.startOnFirstTouch) {
+    const events = ['touchend', 'pointerup', 'click', 'keydown'];
     const kick = (e) => {
-      if (e.target.closest && e.target.closest('#sound, #player-btn, a')) return;
-      ['pointerup', 'keydown'].forEach((t) => removeEventListener(t, kick, true));
-      if (chosenSilence || started) return;
-      if (controller) start();
-      else pendingUntil = performance.now() + 4000;
+      if (e.target.closest && e.target.closest('#sound, #player-btn')) return;
+      events.forEach((t) => removeEventListener(t, kick, true));
+      if (!chosenSilence && !playing) play();
     };
-    ['pointerup', 'keydown'].forEach((t) => addEventListener(t, kick, true));
+    events.forEach((t) => addEventListener(t, kick, { capture: true, passive: true }));
   }
-
-  // load Spotify's script once the page itself has settled
-  const load = () => {
-    const s = document.createElement('script');
-    s.src = 'https://open.spotify.com/embed/iframe-api/v1';
-    s.async = true;
-    document.head.appendChild(s);
-  };
-  if ('requestIdleCallback' in window) requestIdleCallback(load, { timeout: 2500 });
-  else setTimeout(load, 1200);
 
   render();
   return {
