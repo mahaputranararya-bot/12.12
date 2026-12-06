@@ -311,7 +311,8 @@ function setupMusic() {
   const render = () => {
     if (btn) {
       btn.setAttribute('aria-pressed', String(playing));
-      btn.setAttribute('aria-label', `${playing ? 'Pause' : 'Play'} “Always” by Daniel Caesar`);
+      const song = current === 'ending' ? 'the end of “Who Knows”' : '“Always”';
+      btn.setAttribute('aria-label', `${playing ? 'Pause' : 'Play'} ${song} by Daniel Caesar`);
     }
     if (sound) {
       sound.setAttribute('aria-pressed', String(playing));
@@ -321,34 +322,94 @@ function setupMusic() {
   };
 
   let play, pause;
+  let tracks = null, current = 'main', wanted = false, goTo = () => {};
   if (config.music.file) {
-    /* the site's own audio file */
+    /* the site's own audio files: "Always", and the ending of "Who Knows" */
     if (embed) embed.remove();
-    const audio = new Audio(config.music.file);
-    audio.preload = 'auto';
-    let fade = 0;
-    const fadeTo = (v, ms, done) => {
-      cancelAnimationFrame(fade);
-      const from = audio.volume, t0 = performance.now();
+    const mk = (src) => { const a = new Audio(src); a.preload = 'auto'; return a; };
+    tracks = { main: mk(config.music.file) };
+    tracks.main.loop = true;
+    const end = config.music.ending;
+    if (end && end.file) tracks.ending = mk(end.file);
+
+    // volume goes through Web Audio where it can: iPhones ignore audio.volume,
+    // and fades are what make the change from one song to the other gentle
+    const AC = window.AudioContext || window.webkitAudioContext;
+    let ctx = null;
+    const gains = {}, vol = {}, fades = {};
+    const wire = () => {
+      if (ctx || !AC) return;
+      try {
+        if (navigator.audioSession) navigator.audioSession.type = 'playback'; // play even on silent
+        ctx = new AC();
+        Object.entries(tracks).forEach(([k, a]) => {
+          const g = ctx.createGain();
+          g.gain.value = vol[k] || 0;
+          ctx.createMediaElementSource(a).connect(g).connect(ctx.destination);
+          gains[k] = g;
+        });
+      } catch { ctx = null; }
+    };
+    const setVol = (k, v) => {
+      vol[k] = v;
+      if (ctx && gains[k]) gains[k].gain.value = v; else tracks[k].volume = v;
+    };
+    const fadeTo = (k, v, ms, done) => {
+      cancelAnimationFrame(fades[k]);
+      const from = vol[k] || 0, t0 = performance.now();
       const step = (now) => {
-        const k = Math.min(1, (now - t0) / ms);
-        audio.volume = Math.min(1, Math.max(0, from + (v - from) * k));
-        if (k < 1) fade = requestAnimationFrame(step); else if (done) done();
+        const p = Math.min(1, (now - t0) / ms);
+        setVol(k, Math.min(1, Math.max(0, from + (v - from) * p)));
+        if (p < 1) fades[k] = requestAnimationFrame(step); else if (done) done();
       };
-      fade = requestAnimationFrame(step);
+      fades[k] = requestAnimationFrame(step);
     };
-    play = () => {
-      audio.volume = 0;
-      const p = audio.play();
+    const start = (k, fromStart) => {
+      const a = tracks[k];
+      if (fromStart || a.ended) a.currentTime = 0;
+      setVol(k, 0);
+      const p = a.play();
       if (p && p.catch) p.catch(() => {});
-      fadeTo(1, 2500);
+      fadeTo(k, 1, k === 'main' ? 2500 : 1500);
     };
-    pause = () => fadeTo(0, 600, () => audio.pause());
-    audio.addEventListener('play', () => { playing = true; render(); });
-    audio.addEventListener('pause', () => { playing = false; render(); });
-    audio.addEventListener('ended', () => { playing = false; render(); });
-    audio.addEventListener('timeupdate', () => {
-      if (bar && audio.duration) bar.style.transform = `scaleX(${audio.currentTime / audio.duration})`;
+    const stop = (k, ms) => fadeTo(k, 0, ms, () => tracks[k].pause());
+
+    let unlocked = false;
+    play = () => {
+      wire();
+      if (ctx && ctx.state !== 'running') ctx.resume();
+      wanted = true;
+      // let the ending play later without another tap: start it silently, once, inside this tap
+      if (tracks.ending && !unlocked && current !== 'ending') {
+        unlocked = true;
+        const e = tracks.ending;
+        e.muted = true;
+        const p = e.play();
+        const back = () => { if (current !== 'ending') { e.pause(); e.currentTime = 0; } e.muted = false; };
+        if (p && p.then) p.then(back, () => { e.muted = false; }); else back();
+      }
+      start(current, false);
+    };
+    pause = () => { wanted = false; stop(current, 600); };
+
+    // from one song to the other: the first fades out, then the next comes in
+    goTo = (k) => {
+      if (!tracks[k] || k === current) return;
+      const prev = current;
+      current = k;
+      if (!wanted) { render(); return; }
+      stop(prev, 1800);
+      setTimeout(() => { if (current === k && wanted) start(k, k === 'ending'); }, k === 'ending' ? 1300 : 900);
+    };
+
+    Object.entries(tracks).forEach(([k, a]) => {
+      a.addEventListener('play', () => { if (k === current && !a.muted) { playing = true; render(); } });
+      a.addEventListener('pause', () => { if (k === current) { playing = false; render(); } });
+      a.addEventListener('ended', () => { if (k === current) { playing = false; render(); } });
+    });
+    tracks.main.addEventListener('timeupdate', () => {
+      const a = tracks.main;
+      if (bar && a.duration) bar.style.transform = `scaleX(${a.currentTime / a.duration})`;
     });
     if (btn) btn.disabled = false;
   } else if (embed) {
@@ -404,6 +465,9 @@ function setupMusic() {
 
   render();
   return {
+    goTo: (k) => goTo(k),
+    ending: tracks && tracks.ending,
+    isOn: () => wanted && !chosenSilence,
     reveal() {
       if (!sound) return;
       sound.hidden = false;
@@ -461,6 +525,53 @@ function setupEnvelope() {
   });
 }
 
+/* ------------------------------------------------------------------
+   The end: "Always" fades, the ending of "Who Knows" comes in, and its
+   last four lines appear as they are sung. Scrolling back up brings
+   "Always" back.
+   ------------------------------------------------------------------ */
+function setupEnding(music) {
+  const closing = $('#closing');
+  const items = [...document.querySelectorAll('#closing .lyric')];
+  if (!closing || !items.length) return;
+  const times = (config.music.ending && config.music.ending.lines) || [];
+  const ending = music.ending;
+  const showAll = () => items.forEach((el, i) => {
+    if (el.classList.contains('is-in')) return;
+    el.style.setProperty('--d', `${300 + i * 900}ms`);
+    el.classList.add('is-in');
+  });
+  if (reduceMotion || !('IntersectionObserver' in window)) { showAll(); }
+  let check = 0;
+  new IntersectionObserver(([e]) => {
+    if (e.isIntersecting && e.intersectionRatio >= 0.3) {
+      music.goTo && music.goTo('ending');
+      if (ending && music.isOn && music.isOn()) {
+        // follow the singing; if the ending does not start, show the words anyway
+        clearTimeout(check);
+        check = setTimeout(() => { if (ending.paused || ending.currentTime < 0.3) showAll(); }, 4500);
+      } else {
+        showAll();
+      }
+    } else if (e.boundingClientRect.top > 0) {
+      clearTimeout(check);
+      music.goTo && music.goTo('main');
+    }
+  }, { threshold: [0, 0.3] }).observe(closing);
+  if (ending) {
+    ending.addEventListener('timeupdate', () => {
+      if (ending.muted) return;
+      const t = ending.currentTime;
+      items.forEach((el, i) => {
+        if (times[i] != null && t >= times[i] && !el.classList.contains('is-in')) {
+          el.style.setProperty('--d', '0ms');
+          el.classList.add('is-in');
+        }
+      });
+    });
+  }
+}
+
 /* ------------------------------------------------------------------ */
 const gated = applyGate();
 splitWords();
@@ -473,6 +584,7 @@ if (gated || !$('#opening-scene')) {
 if (!gated) {
   const music = setupMusic();
   setupFurniture(() => music.reveal());
+  setupEnding(music);
   setupPhotoParallax();
   setupOpeningDepth();
   setupKeepsake();
