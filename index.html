@@ -17,7 +17,27 @@
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/sections.css">
 
-  <script>document.documentElement.classList.add('js');</script>
+  <style>
+    /* the loading screen, inline so it paints before anything else */
+    .loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #f6f1e8;
+              transition: opacity .9s cubic-bezier(.2,.7,.2,1), visibility 0s linear .9s; }
+    .loader.is-done { opacity: 0; visibility: hidden; }
+    .loader__in { display: grid; justify-items: center; gap: 18px; }
+    .loader__mark { font-family: "Cormorant Garamond", Georgia, serif; font-size: 22px; letter-spacing: .3em; color: #7a2e2e;
+                    padding-left: .3em; animation: loader-breathe 2.4s ease-in-out infinite; }
+    .loader__line { width: 72px; height: 1px; background: #e4dbcc; overflow: hidden; }
+    .loader__line span { display: block; height: 100%; width: 40%; background: #7a2e2e; animation: loader-run 1.6s cubic-bezier(.6,0,.4,1) infinite; }
+    @keyframes loader-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+    @keyframes loader-breathe { 50% { opacity: .55; } }
+    @media (prefers-reduced-motion: reduce) { .loader__mark, .loader__line span { animation: none; } }
+    html.is-loading { overflow: hidden; }
+  </style>
+  <script>
+    document.documentElement.classList.add('js', 'is-loading');
+    // never keep the page waiting: whatever happens, the loader goes after 12 s
+    setTimeout(function () { window.__hideLoader ? window.__hideLoader() : (document.documentElement.classList.remove('is-loading'), document.getElementById('loader') && document.getElementById('loader').classList.add('is-done')); }, 12000);
+  </script>
+  <noscript><style>.loader { display: none; }</style></noscript>
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
                    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
@@ -25,6 +45,13 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
+
+  <div class="loader" id="loader" aria-hidden="true">
+    <div class="loader__in">
+      <div class="loader__mark">12 · 12</div>
+      <div class="loader__line"><span></span></div>
+    </div>
+  </div>
 
   <!-- ============================================================
        A · Opening
@@ -68,20 +95,57 @@
 
     <!-- ============================================================
          B · The letter
-         (Replace the placeholder paragraphs with the letter, one <p> per paragraph.)
+         (The letter, word for word, one <p> per paragraph.)
          ============================================================ -->
     <article class="section letter" id="letter" data-label="a letter" data-tone="#f3ece0" aria-labelledby="letter-title">
       <div class="wrap narrow">
+
+        <!-- the envelope: shown only with JS and motion; the letter is always in the page -->
+        <div class="envelope-stage" id="envelope-stage" hidden>
+          <button class="envelope" id="envelope" type="button" aria-label="Open the letter">
+            <span class="envelope__back" aria-hidden="true"></span>
+            <span class="envelope__card" aria-hidden="true"></span>
+            <span class="envelope__pocket" aria-hidden="true"></span>
+            <span class="envelope__flap" aria-hidden="true"></span>
+            <span class="envelope__seal" aria-hidden="true"><span>12·12</span></span>
+          </button>
+          <p class="envelope__to">for mita</p>
+          <p class="envelope__hint">tap to open</p>
+        </div>
+
+        <div class="letter__paper" id="letter-paper">
         <div class="letter__meta">
-          <h2 class="eyebrow" id="letter-title">a letter</h2>
+          <h2 class="eyebrow" id="letter-title" tabindex="-1">a letter</h2>
           <span class="letter__date">12 · 12 · 2026</span>
         </div>
 
         <div class="prose" data-reveal-children>
-          <p class="placeholder">The letter will be placed here, paragraph by paragraph, exactly as written.</p>
+          <p class="letter__salute">to the prettiest girl in the wholee worldd:</p>
+          <p>hi mita..<br>by the time mita reads this, nara lagi menjalani pelatihan bersama brimob. so nara actually wrote this letter on december 6th, then nara nitip ke almy buat ngasih ini ke mitaa.</p>
+          <p>happy 12.12, mit.</p>
+          <p>hehe, nara honestly gatau harus mulai dari mana. hari ini kan seharusnya jadi hari yang spesial buat kita ya? satu tahun lalu, tepat di tanggal ini, nara akhirnya bisa bilang kalau mita adalah pacar nara. and i still remember that day so clearly.</p>
+          <p>nara masih ingat tulisan kecil yang nara kasih ke mita, "thank you for choosing me mit, i love you always - nara". nara juga masih ingat board yang nara bikin, bunga, teddy bear, and that photobooth picture of us. lucu ya? dulu nara seneng banget bisa punya mita.</p>
+          <p>and today, one year later, things are very different.</p>
+          <p>jujur, nara masih belajar buat terbiasa dengan semuanya. selama satu setengah tahun itu, mita bukan cuma seseorang yang nara sayang. mita juga jadi tempat nara cerita, tempat nara berbagi hal-hal kecil yang mungkin sebenernya ga penting, tapi rasanya selalu menyenangkan kalau bisa diceritain ke mita.</p>
+          <p>nara dulu selalu punya keinginan buat cerita ke mita. tentang hari nara, hal lucu yang terjadi, sesuatu yang bikin nara senang, bahkan hal-hal random yang mungkin mita juga ga terlalu peduli, hehe. and somehow, nara miss that so much.</p>
+          <p>mita pernah jadi rumahh buat nara. seseorang yang selalu nara cari ketika ada sesuatu yang ingin nara ceritakan. jadi ketika semuanya berubah, nara sempat bingung harus membawa semua cerita itu ke mana.</p>
+          <p>soo nara mulai menulisnya satu per satu. nara menulis seolah-olah nara masih sedang cerita ke mita, seperti dulu. awalnya cuma karena nara ga tahu harus cerita ke siapa lagi, hehe. but eventually, tulisan-tulisan itu jadi semacam tempat buat nara untuk menyimpan semua cerita yang sebenarnya masih ingin nara share sama mita.</p>
+          <p>nara ga tahu apakah suatu hari mita akan membaca semuanya, atau bahkan ingin tahu bagaimana hari-hari nara selama ini. but if mita ever does, at least mita bisa sedikit tahu apa aja yang sudah terjadi dalam hidup nara sejak semuanya berubah.</p>
+          <p>nara juga mau bilang terima kasih. thank you for being part of nara's life, mit. thank you for the one and a half years, for the memories, for the little things, for the calls, the laughs, the silly conversations, and all the moments that made nara happy. nara mungkin ga selalu jadi pasangan yang sempurna, dan mungkin ada banyak hal yang seharusnya bisa nara lakukan lebih baik. but i genuinely loved you, mit. nara berharap mita tahu itu.</p>
+          <p>nara juga masih ingat waktu sebelum nara masuk KTB, mita pernah bilang, "nara nono nakal-nakal ya, mita bakal nungguin nara." hehe, and look, sampai sekarang nara masih nurut sama apa yang mita bilang. nara ga pernah deket-deket sama cewe lain, karena jujur aja, hati nara memang ga bisa. setiap ada yang mencoba mendekat, nara selalu bilang kalau nara sudah punya seseorang di hati nara.</p>
+          <p>mungkin kedengarannya aneh, but somehow, sampai sekarang nara masih merasa kalau nara adalah milik mita. buat nara, mita masih menjadi seseorang yang ingin nara cintai selamanya. nara masih ingat janji-janji yang pernah nara buat, kalau nara akan selalu menyayangi mita, ga akan pernah ninggalin mita, dan suatu hari nanti nara ingin menikahi mita. nara dulu benar-benar percaya sama semua janji itu, dan sampai sekarang pun, perasaan di balik janji-janji itu belum hilang.</p>
+          <p>tapi sekarang, nara ga tahu harus bagaimana dengan semuanya. nara ga tahu apakah janji-janji itu masih punya tempat dalam hidup kita sekarang, atau bagaimana nara harus memandang masa depan yang dulu pernah nara bayangkan bersama mita. all nara knows is that nara meant every single one of those promises.</p>
+          <p>oh iya, nara juga mau bilang makasih karena kita masih sempat menjaga streak kita sampai sejauh ini, hehe. mungkin buat orang lain itu cuma angka di tiktok, but somehow nara selalu senang setiap kali melihat angkanya bertambah. nara tahu sekarang mungkin semuanya udah ga seperti dulu, dan nara juga ga tahu sampai kapan streak itu akan bertahan. but whether mita chooses to keep it going or eventually let it die, it's okay, mit. nara akan tetap menghargai hal kecil itu, sama seperti nara menghargai semua hal lain yang pernah kita punya. so please don't ever feel like mita has to keep it just because of nara, okay? hehe.</p>
+          <p>ada satu hal yang mungkin masih terasa berat buat nara sampai sekarang. nara wish we had a proper goodbye. nara ga mau menyalahkan mita, nara juga ga mau membuat mita merasa bersalah. tapi nara merasa semuanya berubah begitu saja, sementara ada banyak hal yang masih ingin nara pahami dan sampaikan. mungkin nara masih membutuhkan waktu untuk menerima semuanya.</p>
+          <p>and yes, nara masih sayang sama mita. nara ga mau pura-pura kalau perasaan itu tiba-tiba hilang hanya karena sekarang kita sudah tidak bersama. but nara juga mengerti kalau hidup kita sekarang sudah berjalan ke arah masing-masing. nara menghargai itu, dan nara ga mengharapkan apa-apa dari mita lewat pesan ini.</p>
+          <p>nara cuma ingin mita tahu kalau satu setengah tahun itu berarti banget buat nara. nara senang pernah mengenal mita, pernah menyayangi mita, dan pernah menjadi bagian dari hidup mita.</p>
+          <p>i hope life treats you kindly, mit. i hope you keep doing the things you love, keep achieving the things you've been working for, and keep becoming the person you want to be. nara will always wish the best for you.</p>
+          <p>thank you for choosing nara, once.</p>
+          <p>and thank you for letting nara love you.</p>
         </div>
 
-        <p class="letter__sign reveal" data-placeholder>&mdash;</p>
+        <p class="letter__sign reveal">with love,<br>nara.</p>
+        </div>
       </div>
     </article>
 
@@ -146,15 +210,20 @@
       <div class="wrap narrow">
         <div class="section__head">
           <p class="eyebrow reveal">the notes</p>
-          <h2 class="heading reveal reveal--mask" style="--d:120ms" id="notes-title">the days i never got to tell you about</h2>
+          <h2 class="heading reveal reveal--mask" style="--d:120ms" id="notes-title">a few more things, mit.</h2>
         </div>
         <div class="prose" data-reveal-children>
-          <!-- DRAFT, waiting for approval -->
-          <p>After things changed, I still had so many ordinary things I wanted to tell you. Something funny at school, what I ate, a random thought, how the day went.</p>
-          <p>I didn&rsquo;t have the same place to put them anymore, so I started writing them down, as if I were telling you anyway.</p>
-          <p>These are a few of them.</p>
+          <p>di surat tadi, nara cerita kalau nara mulai menulis banyak hal tentang hari-hari nara setelah semuanya berubah. well, these are those writings.</p>
+          <p>ada cerita tentang sekolah, hal-hal random, pengalaman baru, things that made nara happy, and some days that weren't so easy. nara menulis semuanya seolah-olah masih sedang cerita ke mita, seperti dulu.</p>
+          <p>nara ga tahu apakah mita akan membaca semuanya, and that's completely okay. but if mita ever feels curious about how nara's days have been, nara left them here.</p>
+          <p>oh iya, tulisan-tulisan ini juga nara simpan di iCloud Notes, dan nara share link-nya di bawah ini. jadi, kalau nanti ada cerita baru, nara akan terus menambahkannya di sana, sebisa mungkin setiap hari. it'll be like an ongoing collection of little pieces of nara's life.</p>
+          <p>mita bisa membukanya kapan pun kalau memang ingin tahu. no pressure, okay? there's no need to keep up with every single update.</p>
         </div>
-        <a class="notes-teaser__link reveal" href="notes.html">read the notes <span class="arrow" aria-hidden="true"></span></a>
+        <p class="notes-teaser__window reveal">a little window into nara's days.</p>
+        <div class="notes-teaser__links">
+          <a class="notes-teaser__link reveal" href="notes.html">the stories nara kept <span class="arrow" aria-hidden="true"></span></a>
+          <a class="notes-teaser__ext reveal" href="https://www.icloud.com/notes/0581bnyxQLRdSwRKpYq0q1Ikw#cerita_buat_mita!" target="_blank" rel="noopener">in iCloud Notes &#8599;</a>
+        </div>
       </div>
     </section>
 

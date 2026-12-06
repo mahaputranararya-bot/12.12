@@ -792,3 +792,195 @@ html.viewer-open, html.viewer-open body { overflow: hidden; }
 }
 .viewer__close svg { width: 18px; height: 18px; }
 .viewer__close:hover { background: #fff; }
+
+/* ------------------------------------------------------------------
+   Loading: the opening waits behind the loader, then begins
+   ------------------------------------------------------------------ */
+.is-loading .opening *,
+.is-loading .opening *::before,
+.is-loading .opening *::after { animation-play-state: paused !important; }
+
+/* ------------------------------------------------------------------
+   The letter, in an envelope sealed with 12·12
+   ------------------------------------------------------------------ */
+.letter__salute { font-style: italic; }
+.letter .prose .letter__salute::first-letter { font-size: inherit; }
+.letter__meta h2:focus { outline: none; }
+
+.envelope-stage {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: clamp(24px, 8vh, 80px) 0 clamp(40px, 10vh, 100px);
+}
+.envelope-stage[hidden] { display: none; }
+.letter.is-sealed .letter__paper { display: none; }
+.letter.is-unsealing .envelope-stage { opacity: 0; transform: translateY(-12px); }
+.envelope-stage { transition: opacity .7s var(--ease), transform .7s var(--ease); }
+.letter__paper.is-arriving { animation: paper-in 1.1s var(--ease) both; }
+@keyframes paper-in { from { opacity: 0; transform: translateY(18px); } }
+
+.envelope {
+  position: relative;
+  width: min(460px, 82vw);
+  aspect-ratio: 3 / 2;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  perspective: 1400px;
+  -webkit-tap-highlight-color: transparent;
+  animation: env-float 5s ease-in-out infinite;
+}
+@keyframes env-float { 50% { transform: translateY(-5px) rotate(-.4deg); } }
+.envelope > span { position: absolute; display: block; }
+.envelope__back {
+  inset: 0;
+  z-index: 0;
+  border-radius: 3px;
+  background: #e6dac6;
+  box-shadow: 0 2px 2px rgba(42, 39, 36, .06), 0 22px 40px -18px rgba(42, 39, 36, .38);
+}
+.envelope__card {
+  left: 7%; right: 7%; top: 7%; bottom: 7%;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 17px, rgba(122, 46, 46, .08) 17px 18px) 22px 30px / calc(100% - 44px) 50% no-repeat,
+    var(--paper);
+  box-shadow: 0 1px 3px rgba(42, 39, 36, .12);
+  z-index: 1;
+  /* moved with top/bottom, not transform: a transformed card made the
+     pocket's notch render solid in Chrome while it moved */
+  transition: top 1s var(--ease) .55s, bottom 1s var(--ease) .55s;
+}
+.envelope__pocket {
+  inset: 0;
+  z-index: 2;
+  border-radius: 3px;
+  background: linear-gradient(160deg, #f3ebde, #ebe0cf);
+  clip-path: polygon(0 0, 50% 54%, 100% 0, 100% 100%, 0 100%);
+}
+.envelope__pocket::before, .envelope__pocket::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+/* the folds: two side flaps under a bottom one */
+.envelope__pocket::before {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .25), rgba(0, 0, 0, .03));
+  clip-path: polygon(0 100%, 50% 46%, 100% 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5);
+}
+.envelope__pocket::after {
+  background: linear-gradient(90deg, rgba(42, 39, 36, .05), transparent 30%, transparent 70%, rgba(42, 39, 36, .05));
+}
+.envelope__flap {
+  left: 0; right: 0; top: 0;
+  height: 60%;
+  background: linear-gradient(180deg, #efe5d6, #e8dccb);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: 50% 0;
+  z-index: 3;
+  filter: drop-shadow(0 2px 1px rgba(42, 39, 36, .08));
+  transition: transform .8s var(--ease) .15s, z-index 0s linear .55s;
+}
+.envelope__seal {
+  left: 50%; top: 60%;
+  width: 66px; height: 66px;
+  margin: -33px 0 0 -33px;
+  z-index: 4;
+  display: grid !important;
+  place-items: center;
+  border-radius: 48% 52% 50% 46% / 51% 47% 53% 49%;
+  background: radial-gradient(circle at 36% 30%, #a54848 0%, #7a2e2e 48%, #5a1f1f 100%);
+  box-shadow: 0 2px 3px rgba(60, 20, 20, .35), inset 0 0 0 5px rgba(90, 31, 31, .55), inset 0 2px 6px rgba(255, 210, 200, .25);
+  transition: transform .5s var(--ease), opacity .4s var(--ease);
+}
+.envelope__seal span {
+  font-family: var(--serif);
+  font-size: 15px;
+  letter-spacing: .04em;
+  color: rgba(255, 228, 220, .85);
+  text-shadow: 0 -1px 0 rgba(60, 15, 15, .6);
+}
+.envelope:hover .envelope__seal { transform: scale(1.04); }
+.envelope__to {
+  margin: 10px 0 0;
+  font-family: var(--hand);
+  font-size: 26px;
+  color: var(--ink-soft);
+}
+.envelope__hint {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--grey);
+  animation: hint-breathe 2.8s ease-in-out infinite;
+}
+@keyframes hint-breathe { 50% { opacity: .45; } }
+
+/* opening: the seal lifts, the flap folds back, the letter rises */
+.envelope.is-opening { animation: none; cursor: default; }
+.envelope.is-opening .envelope__seal { transform: translateY(-10px) scale(.85); opacity: 0; }
+.envelope.is-opening .envelope__flap { transform: rotateX(180deg); z-index: 0; }
+.envelope.is-opening .envelope__card { top: -34%; bottom: 48%; }
+
+/* ------------------------------------------------------------------
+   The notes: your own words, and the stories page
+   ------------------------------------------------------------------ */
+.notes-teaser__window {
+  margin: 2em 0 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(20px, 2.4vw, 23px);
+}
+.notes-teaser__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px 32px;
+  margin-top: 28px;
+}
+.notes-teaser__links .notes-teaser__link { margin-top: 0; }
+.notes-teaser__ext {
+  font-size: 12px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--grey);
+  text-decoration: none;
+}
+.notes-teaser__ext:hover { color: var(--wine); }
+
+.journal-head .lede { margin: 1.2em 0 0; }
+.month { padding: clamp(56px, 10vh, 110px) 0 8px; }
+.month__name {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-style: italic;
+  font-size: clamp(30px, 5vw, 44px);
+  color: var(--wine);
+}
+.entry__date { font-family: var(--sans); font-weight: 500; }
+.note p { margin: 0 0 1em; overflow-wrap: anywhere; }
+.note .note__time {
+  margin: 1.8em 0 .5em;
+  font-family: var(--sans);
+  font-size: 12px;
+  letter-spacing: .16em;
+  color: var(--grey);
+}
+.note .note__time:first-child { margin-top: 0; }
+.note__aside {
+  margin: 1.6em 0;
+  padding: 1.2em 1.4em;
+  background: rgba(255, 255, 255, .5);
+  border-left: 2px solid var(--beige);
+  font-size: .94em;
+}
+.note__aside p { margin: 0 0 .7em; }
+.note__aside p:last-child { margin: 0; }
+.note__aside-title { font-family: var(--sans); font-size: 12px; letter-spacing: .1em; color: var(--grey); }
+.note__aside-title strong { font-weight: 500; }
+.journal-end__more { margin: 0 0 40px; line-height: 2; }
+.journal-end__more a { color: var(--ink); }

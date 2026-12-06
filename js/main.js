@@ -158,16 +158,23 @@ let keepsake = null;
 async function setupKeepsake() {
   const hero = $('#opening-scene');
   const stage = $('#proposal-stage');
-  if (!config.reconstruction.enabled || !webglAvailable() || (!hero && !stage)) return;
+  if (!config.reconstruction.enabled || !webglAvailable() || (!hero && !stage)) {
+    if (document.readyState === 'complete') hideLoader();
+    else addEventListener('load', hideLoader, { once: true });
+    return;
+  }
 
   let ks;
   try {
     const { createKeepsake } = await import('./scene/proposal.js');
     ks = await createKeepsake();
     keepsake = ks;
+    // let the first frame paint before the curtain lifts
+    requestAnimationFrame(() => requestAnimationFrame(hideLoader));
     window.dispatchEvent(new Event('scroll'));
   } catch (err) {
     console.warn('3D view unavailable, keeping the photograph.', err);
+    hideLoader();
     return;
   }
 
@@ -405,10 +412,64 @@ function setupMusic() {
   };
 }
 
+/* ------------------------------------------------------------------
+   Loading screen: stays until the opening is ready, then lifts
+   ------------------------------------------------------------------ */
+const loaderStart = performance.now();
+function hideLoader() {
+  const el = $('#loader');
+  if (!el || el.classList.contains('is-done')) return;
+  const wait = Math.max(0, 900 - (performance.now() - loaderStart));
+  setTimeout(() => {
+    el.classList.add('is-done');
+    document.documentElement.classList.remove('is-loading');
+  }, wait);
+}
+window.__hideLoader = hideLoader;
+
+/* ------------------------------------------------------------------
+   The letter arrives sealed in an envelope; one tap opens it.
+   Without JS, or with reduced motion, the letter is simply there.
+   ------------------------------------------------------------------ */
+function setupEnvelope() {
+  const section = $('#letter');
+  const stage = $('#envelope-stage');
+  const env = $('#envelope');
+  const paper = $('#letter-paper');
+  if (!section || !stage || !env || !paper) return;
+  let opened = false;
+  try { opened = sessionStorage.getItem('letter-opened') === '1'; } catch { /* private mode */ }
+  if (reduceMotion || opened) return;
+
+  section.classList.add('is-sealed');
+  stage.hidden = false;
+  env.addEventListener('click', () => {
+    if (env.classList.contains('is-opening')) return;
+    env.classList.add('is-opening');
+    try { sessionStorage.setItem('letter-opened', '1'); } catch { /* fine */ }
+    setTimeout(() => section.classList.add('is-unsealing'), 1500);
+    setTimeout(() => {
+      stage.hidden = true;
+      section.classList.remove('is-sealed', 'is-unsealing');
+      paper.classList.add('is-arriving');
+      const title = $('#letter-title');
+      if (title) title.focus({ preventScroll: true });
+      // bring the start of the letter into view, gently
+      const top = section.getBoundingClientRect().top + scrollY - 24;
+      if (Math.abs(scrollY - top) > 40) scrollTo({ top, behavior: 'smooth' });
+    }, 2200);
+  });
+}
+
 /* ------------------------------------------------------------------ */
 const gated = applyGate();
 splitWords();
+setupEnvelope();
 setupReveals();
+if (gated || !$('#opening-scene')) {
+  if (document.readyState === 'complete') hideLoader();
+  else addEventListener('load', hideLoader, { once: true });
+}
 if (!gated) {
   const music = setupMusic();
   setupFurniture(() => music.reveal());
