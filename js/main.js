@@ -370,7 +370,7 @@ function setupMusic() {
       setVol(k, 0);
       const p = a.play();
       if (p && p.catch) p.catch(() => {});
-      fadeTo(k, 1, k === 'main' ? 2500 : 1500);
+      fadeTo(k, 1, k === 'main' ? 2500 : 900);
     };
     const stop = (k, ms) => fadeTo(k, 0, ms, () => tracks[k].pause());
 
@@ -398,8 +398,9 @@ function setupMusic() {
       const prev = current;
       current = k;
       if (!wanted) { render(); return; }
-      stop(prev, 1800);
-      setTimeout(() => { if (current === k && wanted) start(k, k === 'ending'); }, k === 'ending' ? 1300 : 900);
+      // a crossfade: the next one begins while the first is still fading
+      stop(prev, k === 'ending' ? 1400 : 1800);
+      setTimeout(() => { if (current === k && wanted) start(k, k === 'ending'); }, k === 'ending' ? 250 : 900);
     };
 
     Object.entries(tracks).forEach(([k, a]) => {
@@ -536,7 +537,9 @@ function setupEnding(music) {
   if (!closing || !items.length) return;
   const times = (config.music.ending && config.music.ending.lines) || [];
   const ending = music.ending;
+  const wait = $('#closing-wait');
   const showAll = () => items.forEach((el, i) => {
+    if (wait) wait.classList.remove('is-on');
     if (el.classList.contains('is-in')) return;
     el.style.setProperty('--d', `${300 + i * 900}ms`);
     el.classList.add('is-in');
@@ -547,6 +550,8 @@ function setupEnding(music) {
     if (e.isIntersecting && e.intersectionRatio >= 0.3) {
       music.goTo && music.goTo('ending');
       if (ending && music.isOn && music.isOn()) {
+        // a quiet "wait for it…" until the first line is sung
+        if (wait && !items[0].classList.contains('is-in')) wait.classList.add('is-on');
         // follow the singing; if the ending does not start, show the words anyway
         clearTimeout(check);
         check = setTimeout(() => { if (ending.paused || ending.currentTime < 0.3) showAll(); }, 4500);
@@ -564,6 +569,7 @@ function setupEnding(music) {
       const t = ending.currentTime;
       items.forEach((el, i) => {
         if (times[i] != null && t >= times[i] && !el.classList.contains('is-in')) {
+          if (i === 0 && wait) wait.classList.remove('is-on');
           el.style.setProperty('--d', '0ms');
           el.classList.add('is-in');
         }

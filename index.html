@@ -198,16 +198,6 @@
           </figure>
 
           <div class="memories__pair">
-            <!-- the gifts, in black and white -->
-            <figure class="snap reveal">
-              <picture>
-                <source type="image/webp" srcset="assets/photos/gifts-700.webp 700w, assets/photos/gifts-1125.webp 1125w" sizes="(min-width: 900px) 400px, 86vw">
-                <img src="assets/photos/gifts-700.jpg" srcset="assets/photos/gifts-700.jpg 700w, assets/photos/gifts-1125.jpg 1125w" sizes="(min-width: 900px) 400px, 86vw"
-                     width="1125" height="1999" loading="lazy" decoding="async"
-                     alt="A black-and-white photo of the gifts: the letter board, a white bouquet wrapped in paper with a satin ribbon, and the black box with the roses, the bear and a handwritten card: “thank you for choosing me, mit. i love you today, tomorrow, and always. with all my heart, nara. 12 · 12 · 2025”.">
-              </picture>
-            </figure>
-
             <!-- the photobooth -->
             <figure class="polaroid reveal" style="--d:150ms">
             <div class="polaroid__photo film develop">
@@ -220,6 +210,16 @@
             </div>
             <figcaption class="polaroid__caption">12 · 12 · 2025</figcaption>
           </figure>
+
+            <!-- the gifts, in black and white -->
+            <figure class="snap reveal">
+              <picture>
+                <source type="image/webp" srcset="assets/photos/gifts-700.webp 700w, assets/photos/gifts-1125.webp 1125w" sizes="(min-width: 900px) 400px, 86vw">
+                <img src="assets/photos/gifts-700.jpg" srcset="assets/photos/gifts-700.jpg 700w, assets/photos/gifts-1125.jpg 1125w" sizes="(min-width: 900px) 400px, 86vw"
+                     width="1125" height="1999" loading="lazy" decoding="async"
+                     alt="A black-and-white photo of the gifts: the letter board, a white bouquet wrapped in paper with a satin ribbon, and the black box with the roses, the bear and a handwritten card: “thank you for choosing me, mit. i love you today, tomorrow, and always. with all my heart, nara. 12 · 12 · 2025”.">
+              </picture>
+            </figure>
           </div>
 
         </div>
@@ -283,6 +283,7 @@
   <footer class="closing" id="closing" data-tone="#f6f1e8">
     <div>
       <p class="closing__lines" data-split>Thank you, for all of it.</p>
+      <p class="closing__wait" id="closing-wait" aria-hidden="true">wait for it&hellip;</p>
       <div class="lyrics" lang="en">
         <p class="lyric">Maybe we get married one day, but who knows?</p>
         <p class="lyric">Think I&rsquo;ll take that thought to the grave, but who knows?</p>

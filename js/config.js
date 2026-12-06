@@ -25,12 +25,12 @@ export const config = {
     // (Browsers never allow sound before the visitor has touched the page.)
     startOnFirstTouch: true,
     // At the end of the page "Always" fades out and the ending of
-    // "Who Knows" (from 3:06) comes in. `lines`: when each of the four
+    // "Who Knows" (from 3:09) comes in. `lines`: when each of the four
     // lines is sung, then the credit and 12 · 12, in seconds into this file
-    // (the singing starts at about 3:10.5 in the song, so 4.5 s here).
+    // (the singing starts at about 3:10.5 in the song, so 1.5 s here).
     ending: {
       file: 'assets/audio/who-knows-ending.mp3',
-      lines: [4.5, 13.3, 21.3, 28.8, 33, 36],
+      lines: [1.5, 10.3, 18.3, 25.8, 30, 33],
     },
   },
 };
