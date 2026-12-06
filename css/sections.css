@@ -177,7 +177,8 @@
 .print { width: 100%; max-width: 940px; }
 @media (min-width: 900px) {
   .memories__grid > .polaroid { margin: 0 auto; }
-  .memories__grid > .print { margin-inline: auto; }
+  .memories__grid > .print,
+  .memories__grid > .film { margin-inline: auto; }
 }
 
 /* print: the proposal display, framed like a photographic print */
@@ -1016,3 +1017,44 @@ html.viewer-open, html.viewer-open body { overflow: hidden; }
 }
 .js .lyric.is-in { opacity: 1; transform: none; filter: none; }
 @media (prefers-reduced-motion: reduce) { .js .lyric { opacity: 1; transform: none; filter: none; } }
+
+/* the day: a few seconds of film, and the gifts beside the photobooth */
+.film { width: 100%; max-width: 940px; margin: 0; }
+.film__frame {
+  background: #fff;
+  padding: clamp(10px, 2vw, 16px);
+  box-shadow: 0 1px 1px rgba(42, 39, 36, .05), 0 12px 32px -12px rgba(42, 39, 36, .25);
+}
+.film__video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 960 / 534;
+  background: #20232a;
+  object-fit: cover;
+}
+.memories__pair {
+  display: grid;
+  gap: clamp(72px, 12vw, 120px);
+  justify-items: center;
+}
+.snap {
+  margin: 0;
+  width: 100%;
+  max-width: 400px;
+  background: #fdfcf9;
+  padding: 12px;
+  box-shadow: 0 1px 1px rgba(42, 39, 36, .06), 0 18px 40px -16px rgba(42, 39, 36, .32);
+  rotate: 1.2deg; /* separate from transform, which the reveal uses */
+}
+.snap img { width: 100%; height: auto; }
+@media (min-width: 900px) {
+  .memories__pair {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 64px;
+    max-width: 940px;
+    margin-inline: auto;
+  }
+  .memories__pair .polaroid { margin: 0; }
+}

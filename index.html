@@ -124,7 +124,7 @@
           <p>hi mita..<br>by the time mita reads this, nara lagi menjalani pelatihan bersama brimob. so nara actually wrote this letter on december 6th, then nara nitip ke almy buat ngasih ini ke mitaa.</p>
           <p>happy 12.12, mit.</p>
           <p>hehe, nara honestly gatau harus mulai dari mana. hari ini kan seharusnya jadi hari yang spesial buat kita ya? satu tahun lalu, tepat di tanggal ini, nara akhirnya bisa bilang kalau mita adalah pacar nara. and i still remember that day so clearly.</p>
-          <p>nara masih ingat tulisan kecil yang nara kasih ke mita, "thank you for choosing me mit, i love you always - nara". nara juga masih ingat board yang nara bikin, bunga, teddy bear, and that photobooth picture of us. lucu ya? dulu nara seneng banget bisa punya mita.</p>
+          <p>nara masih ingat tulisan kecil yang nara kasih ke mita, "thank you for choosing me, mit. i love you today, tomorrow, and always. with all my heart, nara". nara juga masih ingat board yang nara bikin, bunga, teddy bear, and that photobooth picture of us. lucu ya? dulu nara seneng banget bisa punya mita.</p>
           <p>and today, one year later, things are very different.</p>
           <p>jujur, nara masih belajar buat terbiasa dengan semuanya. selama satu setengah tahun itu, mita bukan cuma seseorang yang nara sayang. mita juga jadi tempat nara cerita, tempat nara berbagi hal-hal kecil yang mungkin sebenernya ga penting, tapi rasanya selalu menyenangkan kalau bisa diceritain ke mita.</p>
           <p>nara dulu selalu punya keinginan buat cerita ke mita. tentang hari nara, hal lucu yang terjadi, sesuatu yang bikin nara senang, bahkan hal-hal random yang mungkin mita juga ga terlalu peduli, hehe. and somehow, nara miss that so much.</p>
@@ -186,8 +186,30 @@
             </figcaption>
           </figure>
 
-          <!-- the photobooth -->
-          <figure class="polaroid reveal" style="--d:150ms">
+          <!-- a few seconds of that night (no sound: the song keeps playing) -->
+          <figure class="film reveal">
+            <div class="film__frame">
+              <video class="film__video" id="film" controls muted loop playsinline preload="metadata"
+                     poster="assets/video/that-night-poster.jpg" width="960" height="534"
+                     aria-label="A few seconds of video: the two of them sitting on the ground outside at night, a gift bag and a bouquet beside them.">
+                <source src="assets/video/that-night.mp4" type="video/mp4">
+              </video>
+            </div>
+          </figure>
+
+          <div class="memories__pair">
+            <!-- the gifts, in black and white -->
+            <figure class="snap reveal">
+              <picture>
+                <source type="image/webp" srcset="assets/photos/gifts-700.webp 700w, assets/photos/gifts-1125.webp 1125w" sizes="(min-width: 900px) 400px, 86vw">
+                <img src="assets/photos/gifts-700.jpg" srcset="assets/photos/gifts-700.jpg 700w, assets/photos/gifts-1125.jpg 1125w" sizes="(min-width: 900px) 400px, 86vw"
+                     width="1125" height="1999" loading="lazy" decoding="async"
+                     alt="A black-and-white photo of the gifts: the letter board, a white bouquet wrapped in paper with a satin ribbon, and the black box with the roses, the bear and a handwritten card: “thank you for choosing me, mit. i love you today, tomorrow, and always. with all my heart, nara. 12 · 12 · 2025”.">
+              </picture>
+            </figure>
+
+            <!-- the photobooth -->
+            <figure class="polaroid reveal" style="--d:150ms">
             <div class="polaroid__photo film develop">
               <picture>
                 <source type="image/webp" srcset="assets/photos/photobooth-700.webp 700w, assets/photos/photobooth-1200.webp 1200w" sizes="(min-width: 900px) 380px, 80vw">
@@ -198,6 +220,7 @@
             </div>
             <figcaption class="polaroid__caption">12 · 12 · 2025</figcaption>
           </figure>
+          </div>
 
         </div>
       </div>

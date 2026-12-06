@@ -572,6 +572,21 @@ function setupEnding(music) {
   }
 }
 
+/* ------------------------------------------------------------------
+   The few seconds of film: plays quietly while it is on screen.
+   With reduced motion it waits, with its controls, to be played.
+   ------------------------------------------------------------------ */
+function setupFilm() {
+  const v = $('#film');
+  if (!v || reduceMotion || !('IntersectionObserver' in window)) return;
+  v.removeAttribute('controls');
+  v.muted = true;
+  new IntersectionObserver(([e]) => {
+    if (e.isIntersecting) { const p = v.play(); if (p && p.catch) p.catch(() => { v.controls = true; }); }
+    else v.pause();
+  }, { threshold: 0.35 }).observe(v);
+}
+
 /* ------------------------------------------------------------------ */
 const gated = applyGate();
 splitWords();
@@ -585,6 +600,7 @@ if (!gated) {
   const music = setupMusic();
   setupFurniture(() => music.reveal());
   setupEnding(music);
+  setupFilm();
   setupPhotoParallax();
   setupOpeningDepth();
   setupKeepsake();
