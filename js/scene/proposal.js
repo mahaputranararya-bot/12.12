@@ -424,10 +424,11 @@ function buildBoard() {
   letters.castShadow = true; letters.receiveShadow = true;
   group.add(letters);
 
-  // the back: plain hardboard
-  const back = new THREE.Mesh(new THREE.BoxGeometry(W - 0.04, H - 0.04, 0.04),
+  // the back: plain hardboard, set into the frame a little (not flush with
+  // the frame's own back, which made the two surfaces flicker)
+  const back = new THREE.Mesh(new THREE.BoxGeometry(W - 2 * F + 0.06, H - 2 * F + 0.06, 0.03),
     new THREE.MeshStandardMaterial({ color: 0x5b4c3c, roughness: 0.92 }));
-  back.position.z = -D / 2 + 0.02;
+  back.position.z = -D / 2 + 0.012 + 0.015;
   back.castShadow = true;
   group.add(back);
 
@@ -1041,7 +1042,7 @@ async function buildWorld(renderer) {
     const lean = -0.12, c = Math.cos(lean), s = Math.sin(lean);
     let minY = Infinity;
     for (const y of [-H / 2, H / 2]) for (const z of [-D / 2, D / 2]) minY = Math.min(minY, y * c - z * s);
-    const hy = H * 0.16, hz = -D / 2 - 0.02, beta = 0.42;
+    const hy = H * 0.16, hz = -D / 2 - 0.006, beta = 0.42;
     const L = (hy * c - hz * s - minY) / Math.cos(beta + lean);
     const leg = board.userData.leg;
     leg.scale.y = L;
