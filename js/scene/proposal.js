@@ -252,6 +252,9 @@ const GLYPHS = {
   M: { w: 0.8, s: [[[0, 0], [0, 1], [0.4, 0.2], [0.8, 1], [0.8, 0]]] },
   A: { w: 0.72, s: [[[0, 0], [0.36, 1], [0.72, 0]], [[0.13, 0.32], [0.59, 0.32]]] },
   Y: { w: 0.66, s: [[[0, 1], [0.33, 0.5]], [[0.66, 1], [0.33, 0.5], [0.33, 0]]] },
+  // the Y in BOYFRIEND on the real board: arms as usual, but the stem
+  // below the fork leans off to the left
+  Yb: { w: 0.66, s: [[[0, 1], [0.35, 0.53]], [[0.66, 1], [0.35, 0.53], [0.1, 0]]] },
   I: { w: 0, s: [[[0, 0], [0, 1]]] },
   B: { w: 0.6, s: [
     [[0.33, 0], [0, 0], [0, 1], [0.31, 1]],
@@ -398,14 +401,17 @@ function buildBoard() {
   });
   const parts = [];
   BOARD_LINES.forEach((line, i) => {
-    const glyphs = [...line].map((ch) => (ch === ' ' ? { w: capH * 0.5 } : glyphGeometry(ch, capH, 0.135, 0.016)));
+    const glyphs = [...line].map((ch, j) => {
+      if (ch === ' ') return { w: capH * 0.5 };
+      const variant = line === 'BOYFRIEND?' && j === 2 ? 'Yb' : ch;
+      return glyphGeometry(variant, capH, 0.135, 0.016);
+    });
     const total = glyphs.reduce((a, gl) => a + gl.w, 0) + tracking * (glyphs.length - 1);
     let x = -total / 2;
     const yc = fh / 2 - ROWS_Y[i] * fh;
     glyphs.forEach((gl, j) => {
       if (gl.g) {
-        // the Y in BOYFRIEND sits crooked on the board, as in the photograph
-        const tilt = line === 'BOYFRIEND?' && j === 2 ? -0.24 : rr(-0.025, 0.025);
+        const tilt = rr(-0.025, 0.025);
         gl.g.translate(-gl.w / 2, -capH / 2, 0);
         gl.g.rotateZ(tilt);
         gl.g.translate(x + gl.w / 2 + rr(-0.004, 0.004), yc + rr(-0.003, 0.003), feltZ + 0.004);
