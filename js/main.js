@@ -322,15 +322,16 @@ function setupMusic() {
   };
 
   let play, pause;
-  let tracks = null, current = 'main', wanted = false, goTo = () => {};
+  let tracks = null, current = 'main', wanted = false, goTo = () => {}, endingShim = null;
   if (config.music.file) {
     /* the site's own audio files: "Always", and the ending of "Who Knows" */
     if (embed) embed.remove();
     const mk = (src) => { const a = new Audio(src); a.preload = 'auto'; return a; };
-    tracks = { main: mk(config.music.file) };
-    tracks.main.loop = true;
+    const main = mk(config.music.file);
+    main.loop = true;
     const end = config.music.ending;
-    if (end && end.file) tracks.ending = mk(end.file);
+    tracks = { main };
+    if (end && end.file) tracks.ending = true;
 
     // volume goes through Web Audio where it can: iPhones ignore audio.volume,
     // and fades are what make the change from one song to the other gentle
@@ -342,17 +343,20 @@ function setupMusic() {
       try {
         if (navigator.audioSession) navigator.audioSession.type = 'playback'; // play even on silent
         ctx = new AC();
-        Object.entries(tracks).forEach(([k, a]) => {
+        ['main', 'ending'].forEach((k) => {
           const g = ctx.createGain();
           g.gain.value = vol[k] || 0;
-          ctx.createMediaElementSource(a).connect(g).connect(ctx.destination);
+          g.connect(ctx.destination);
           gains[k] = g;
         });
+        ctx.createMediaElementSource(main).connect(gains.main);
       } catch { ctx = null; }
     };
     const setVol = (k, v) => {
       vol[k] = v;
-      if (ctx && gains[k]) gains[k].gain.value = v; else tracks[k].volume = v;
+      if (ctx && gains[k]) gains[k].gain.value = v;
+      else if (k === 'main') main.volume = v;
+      else if (endEl) endEl.volume = v;
     };
     const fadeTo = (k, v, ms, done) => {
       cancelAnimationFrame(fades[k]);
@@ -364,33 +368,108 @@ function setupMusic() {
       };
       fades[k] = requestAnimationFrame(step);
     };
+
+    /* The ending. Phones only let a song start inside a tap, and the ending
+       begins much later, on a scroll. So it is decoded into memory during her
+       first tap and played through the same, already running, audio context:
+       that needs no tap of its own. Only without Web Audio does it fall back
+       to a plain audio element. */
+    const shim = new EventTarget();          // what setupEnding listens to
+    let buf = null, loading = null, src = null, startAt = 0, offset = 0, tick = 0, endEl = null;
+    shim.muted = false;
+    Object.defineProperty(shim, 'currentTime', {
+      get: () => endEl ? endEl.currentTime : (src ? ctx.currentTime - startAt : offset),
+    });
+    Object.defineProperty(shim, 'paused', { get: () => endEl ? endEl.paused : !src });
+    const useEl = () => {
+      if (endEl || !tracks.ending) return;
+      endEl = mk(end.file);
+      if (ctx) { try { ctx.createMediaElementSource(endEl).connect(gains.ending); } catch {} }
+      endEl.addEventListener('timeupdate', () => shim.dispatchEvent(new Event('timeupdate')));
+      endEl.addEventListener('play', () => { if (current === 'ending') { playing = true; render(); } });
+      ['pause', 'ended'].forEach((n) => endEl.addEventListener(n, () => { if (current === 'ending') { playing = false; render(); } }));
+    };
+    const load = () => {
+      if (loading || !tracks.ending) return loading;
+      if (!ctx) { useEl(); return (loading = Promise.resolve()); }
+      loading = fetch(end.file)
+        .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then((ab) => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)))
+        .then((b) => { buf = b; }, () => { useEl(); });
+      return loading;
+    };
+    const halt = () => {                     // stop the ending, keeping its place
+      cancelAnimationFrame(tick);
+      if (!src) return;
+      const s = src; src = null;
+      offset = Math.max(0, ctx.currentTime - startAt);
+      try { s.stop(); } catch {}
+    };
+    const startEnding = (fromStart) => {
+      if (fromStart) offset = 0;
+      if (endEl) {
+        if (fromStart || endEl.ended) endEl.currentTime = 0;
+        const p = endEl.play();
+        if (p && p.catch) p.catch(() => {});
+        return;
+      }
+      if (!buf) {
+        const l = load();
+        if (l) l.then(() => { if (current === 'ending' && wanted && (buf || endEl)) start('ending', fromStart); });
+        return;
+      }
+      halt();
+      if (offset >= buf.duration - 0.05) offset = 0;
+      if (ctx.state !== 'running') ctx.resume();
+      const s = ctx.createBufferSource();
+      s.buffer = buf;
+      s.connect(gains.ending);
+      s.onended = () => {
+        if (src !== s) return;               // stopped on purpose
+        src = null; offset = buf.duration;
+        if (current === 'ending') { playing = false; render(); }
+      };
+      startAt = ctx.currentTime - offset;
+      s.start(0, offset);
+      src = s;
+      if (current === 'ending') { playing = true; render(); }
+      const loop = () => {
+        if (src !== s) return;
+        shim.dispatchEvent(new Event('timeupdate'));
+        tick = requestAnimationFrame(loop);
+      };
+      tick = requestAnimationFrame(loop);
+    };
+    const pauseEnding = () => {
+      if (endEl) { endEl.pause(); return; }
+      halt();
+      if (current === 'ending') { playing = false; render(); }
+    };
+
     const start = (k, fromStart) => {
-      const a = tracks[k];
-      if (fromStart || a.ended) a.currentTime = 0;
       setVol(k, 0);
-      const p = a.play();
-      if (p && p.catch) p.catch(() => {});
+      if (k === 'ending') startEnding(fromStart);
+      else {
+        if (fromStart || main.ended) main.currentTime = 0;
+        const p = main.play();
+        if (p && p.catch) p.catch(() => {});
+      }
       fadeTo(k, 1, k === 'main' ? 2500 : 900);
     };
-    const stop = (k, ms) => fadeTo(k, 0, ms, () => tracks[k].pause());
+    const stop = (k, ms) => fadeTo(k, 0, ms, () => (k === 'ending' ? pauseEnding() : main.pause()));
 
-    let unlocked = false;
     play = () => {
       wire();
       if (ctx && ctx.state !== 'running') ctx.resume();
       wanted = true;
-      // let the ending play later without another tap: start it silently, once, inside this tap
-      if (tracks.ending && !unlocked && current !== 'ending') {
-        unlocked = true;
-        const e = tracks.ending;
-        e.muted = true;
-        const p = e.play();
-        const back = () => { if (current !== 'ending') { e.pause(); e.currentTime = 0; } e.muted = false; };
-        if (p && p.then) p.then(back, () => { e.muted = false; }); else back();
-      }
+      load();                                // ready the ending while we are inside her tap
       start(current, false);
     };
     pause = () => { wanted = false; stop(current, 600); };
+    // a phone can suspend the audio (a call, the lock screen): her next touch wakes it
+    document.addEventListener('pointerdown', () => {
+      if (ctx && wanted && ctx.state !== 'running') ctx.resume();
+    }, { passive: true });
 
     // from one song to the other: the first fades out, then the next comes in
     goTo = (k) => {
@@ -403,15 +482,12 @@ function setupMusic() {
       setTimeout(() => { if (current === k && wanted) start(k, k === 'ending'); }, k === 'ending' ? 250 : 900);
     };
 
-    Object.entries(tracks).forEach(([k, a]) => {
-      a.addEventListener('play', () => { if (k === current && !a.muted) { playing = true; render(); } });
-      a.addEventListener('pause', () => { if (k === current) { playing = false; render(); } });
-      a.addEventListener('ended', () => { if (k === current) { playing = false; render(); } });
+    main.addEventListener('play', () => { if (current === 'main') { playing = true; render(); } });
+    ['pause', 'ended'].forEach((n) => main.addEventListener(n, () => { if (current === 'main') { playing = false; render(); } }));
+    main.addEventListener('timeupdate', () => {
+      if (bar && main.duration) bar.style.transform = `scaleX(${main.currentTime / main.duration})`;
     });
-    tracks.main.addEventListener('timeupdate', () => {
-      const a = tracks.main;
-      if (bar && a.duration) bar.style.transform = `scaleX(${a.currentTime / a.duration})`;
-    });
+    endingShim = tracks.ending ? shim : null;
     if (btn) btn.disabled = false;
   } else if (embed) {
     /* Spotify's iFrame API */
@@ -467,7 +543,7 @@ function setupMusic() {
   render();
   return {
     goTo: (k) => goTo(k),
-    ending: tracks && tracks.ending,
+    ending: endingShim,
     isOn: () => wanted && !chosenSilence,
     reveal() {
       if (!sound) return;
